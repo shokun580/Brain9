@@ -13,40 +13,44 @@ lane under `prisma/schema/`; migrations are plain SQL under `prisma/migrations/`
 
 ## Overview
 
+The main relations at a glance. Every table with all its columns and every foreign key,
+one diagram per lane, is in [`erd.md`](erd.md), which is generated from the schema
+(`node scripts/erd.mjs`): run it again after a schema change.
+
 ```mermaid
 erDiagram
     centers ||--o{ center_devices : has
     centers ||--o{ schedule_templates : opens
     centers ||--o{ schedule_exceptions : closes
     centers ||--o{ time_slots : offers
-    centers ||--o{ users : "home center"
+    centers |o--o{ users : "home center"
 
     users ||--o{ emergency_contacts : has
     users ||--o{ auth_sessions : "logs in"
     users ||--o{ user_consents : gives
     policy_documents ||--o{ user_consents : "version accepted"
     users ||--o{ data_subject_requests : files
-    users ||--o{ audit_logs : "acts / is target"
+    users |o--o{ audit_logs : "acts / is target"
 
-    schedule_templates ||--o{ time_slots : generates
+    schedule_templates |o--o{ time_slots : generates
     time_slots ||--o{ bookings : "seats"
     users ||--o{ bookings : reserves
-    center_devices ||--o{ auth_sessions : "center login"
-    bookings ||--o{ auth_sessions : "allows"
+    center_devices |o--o{ auth_sessions : "center login"
+    bookings |o--o{ auth_sessions : "allows"
 
     courses ||--o{ exercises : contains
     exercises ||--o{ patterns : contains
 
     users ||--o{ training_sessions : plays
     exercises ||--o{ training_sessions : "is played"
-    bookings ||--o{ training_sessions : "during"
+    bookings |o--o{ training_sessions : "during"
     training_sessions ||--o{ item_results : produces
     patterns ||--o{ item_results : "was shown"
     item_results ||--o{ item_attempts : "tries"
 
-    training_sessions ||--|| session_summaries : "summarised as"
+    training_sessions ||--o| session_summaries : "summarised as"
     users ||--o{ user_performance_levels : "rated"
-    performance_level_criteria ||--o{ user_performance_levels : "by rule"
+    performance_level_criteria |o--o{ user_performance_levels : "by rule"
     users ||--o{ user_metric_snapshots : "trend"
     users ||--o{ recommendations : receives
     exercises ||--o{ recommendations : suggested
