@@ -5,9 +5,10 @@ import { notFound, redirect } from "next/navigation";
 import { db } from "@/shared/lib/db";
 import { env } from "@/shared/lib/env";
 import type { CurrentUser } from "../contracts";
+import { userFromSessionToken } from "./session";
+import { SESSION_COOKIE } from "./session-rules";
 
-/** Name of the HttpOnly cookie that carries the opaque session token. */
-export const SESSION_COOKIE = "brain9_session";
+export { SESSION_COOKIE };
 
 /**
  * Who is making this request? Returns null when nobody is signed in.
@@ -16,17 +17,17 @@ export const SESSION_COOKIE = "brain9_session";
  * component or action calling it runs at request time (keep it inside <Suspense>).
  * Memoised per request, so calling it many times costs one lookup.
  *
- * TODO(identity): replace the body with the real session lookup
- *   1. sha256(cookie) -> auth_sessions.token_hash, not ended, not expired
- *   2. load the user, reject unless status = ACTIVE
- *   3. resolve context/centerId/deviceId from the session + device token
+ * With a session cookie, the `auth_sessions` row decides (see session.ts); a cookie that
+ * signs nobody in means signed out, never the dev bypass. Without a cookie, the local
+ * development bypass applies.
+ *
+ * TODO(identity): CENTER context, centerId and deviceId from the device token (ID-16).
  */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const cookieStore = await cookies();
   const token = cookieStore.get(SESSION_COOKIE)?.value;
   if (token) {
-    // Real sessions are not implemented yet; an unknown token is treated as signed out.
-    return null;
+    return userFromSessionToken(token);
   }
   return devBypassUser();
 });
