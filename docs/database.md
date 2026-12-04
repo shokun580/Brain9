@@ -61,6 +61,7 @@ erDiagram
 | `users`                 | Every account: elderly users and admins                         | `phone` login id, unique among live rows (NULL after anonymisation); `role` USER/ADMIN; `credential_hash` (bcrypt); lockout counters; birth date, gender, home center |
 | `emergency_contacts`    | Relatives to call                                               | Kept on erasure, with the personal fields overwritten                                                                                                                 |
 | `auth_sessions`         | Server-side login sessions                                      | Stores SHA-256 of the cookie token; `context` HOME/CENTER; device and booking for center logins; `ended_at` + reason                                                  |
+| `auth_throttles`        | Abuse-protection counters for sign-in, sign-up and PIN reset    | One row per `(scope, key)`, unique among live rows; the key is stored only as SHA-256; limits in `throttle-rules.ts`                                                  |
 | `policy_documents`      | Versions of the privacy notice and terms of use                 | Unique `(type, version)`; immutable once published                                                                                                                    |
 | `user_consents`         | **Append-only** PDPA consent ledger                             | One row per grant/withdrawal per purpose, pointing at the exact policy version                                                                                        |
 | `data_subject_requests` | Access / rectification / erasure / restriction / objection      | `due_at` = 30 days; handled by an admin                                                                                                                               |
@@ -125,32 +126,33 @@ a row that has children fails).
 
 ### Table by table
 
-| Table                        | `deleted_at` | Why                                                                                                         |
-| ---------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------- |
-| `users`                      | yes          | An admin can remove an account (duplicate, created by mistake). Erasure uses `anonymized_at` instead        |
-| `emergency_contacts`         | yes          | The user or an admin removes a contact                                                                      |
-| `auth_sessions`              | yes          | Not insert-only (`last_seen_at`, `ended_at` change), so not a ledger; normal sign-out still uses `ended_at` |
-| `policy_documents`           | yes          | An admin discards an unpublished draft. Published versions are never removed                                |
-| `user_consents`              | **no**       | Append-only PDPA consent evidence: a withdrawal is a new row                                                |
-| `data_subject_requests`      | yes          | Status changes, so not a ledger; a request filed by mistake can be removed while the row stays as evidence  |
-| `audit_logs`                 | **no**       | Append-only audit trail: must not be alterable by the people it records                                     |
-| `centers`                    | yes          | An admin removes a center                                                                                   |
-| `center_devices`             | yes          | An admin removes a device registered by mistake (retiring a real one is `REVOKED`)                          |
-| `schedule_templates`         | yes          | An admin removes opening hours                                                                              |
-| `schedule_exceptions`        | yes          | An admin removes a closure                                                                                  |
-| `time_slots`                 | yes          | Generated slots are removed when their template is                                                          |
-| `bookings`                   | yes          | An admin removes a booking that should never have existed (giving up a seat is `CANCELLED`)                 |
-| `courses`                    | yes (init)   | Admin content; results reference it                                                                         |
-| `exercises`                  | yes (init)   | Admin content; results reference it                                                                         |
-| `patterns`                   | yes (init)   | Admin content; results reference it                                                                         |
-| `training_sessions`          | yes          | An admin can void a run (wrong account on a shared device); this also hides its results                     |
-| `item_results`               | **no**       | Append-only record of what was played, immutable once completed; follows its session                        |
-| `item_attempts`              | **no**       | Append-only raw attempts; follow their item result                                                          |
-| `session_summaries`          | yes          | Derived, updated in place on recompute; removed together with its session                                   |
-| `performance_level_criteria` | yes          | An admin removes a threshold row                                                                            |
-| `user_performance_levels`    | yes          | History, but `is_current` is updated, so not a ledger; a level based on a voided session is withdrawn       |
-| `user_metric_snapshots`      | yes          | Derived, recomputed in place; a period that lost all its sessions is removed                                |
-| `recommendations`            | yes          | Derived; withdrawn when its exercise or basis is removed (the user saying no is `DISMISSED`)                |
+| Table                        | `deleted_at` | Why                                                                                                            |
+| ---------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------- |
+| `users`                      | yes          | An admin can remove an account (duplicate, created by mistake). Erasure uses `anonymized_at` instead           |
+| `emergency_contacts`         | yes          | The user or an admin removes a contact                                                                         |
+| `auth_sessions`              | yes          | Not insert-only (`last_seen_at`, `ended_at` change), so not a ledger; normal sign-out still uses `ended_at`    |
+| `auth_throttles`             | yes          | Counters are updated in place and reused for every window, so not a ledger; rows are never removed in practice |
+| `policy_documents`           | yes          | An admin discards an unpublished draft. Published versions are never removed                                   |
+| `user_consents`              | **no**       | Append-only PDPA consent evidence: a withdrawal is a new row                                                   |
+| `data_subject_requests`      | yes          | Status changes, so not a ledger; a request filed by mistake can be removed while the row stays as evidence     |
+| `audit_logs`                 | **no**       | Append-only audit trail: must not be alterable by the people it records                                        |
+| `centers`                    | yes          | An admin removes a center                                                                                      |
+| `center_devices`             | yes          | An admin removes a device registered by mistake (retiring a real one is `REVOKED`)                             |
+| `schedule_templates`         | yes          | An admin removes opening hours                                                                                 |
+| `schedule_exceptions`        | yes          | An admin removes a closure                                                                                     |
+| `time_slots`                 | yes          | Generated slots are removed when their template is                                                             |
+| `bookings`                   | yes          | An admin removes a booking that should never have existed (giving up a seat is `CANCELLED`)                    |
+| `courses`                    | yes (init)   | Admin content; results reference it                                                                            |
+| `exercises`                  | yes (init)   | Admin content; results reference it                                                                            |
+| `patterns`                   | yes (init)   | Admin content; results reference it                                                                            |
+| `training_sessions`          | yes          | An admin can void a run (wrong account on a shared device); this also hides its results                        |
+| `item_results`               | **no**       | Append-only record of what was played, immutable once completed; follows its session                           |
+| `item_attempts`              | **no**       | Append-only raw attempts; follow their item result                                                             |
+| `session_summaries`          | yes          | Derived, updated in place on recompute; removed together with its session                                      |
+| `performance_level_criteria` | yes          | An admin removes a threshold row                                                                               |
+| `user_performance_levels`    | yes          | History, but `is_current` is updated, so not a ledger; a level based on a voided session is withdrawn          |
+| `user_metric_snapshots`      | yes          | Derived, recomputed in place; a period that lost all its sessions is removed                                   |
+| `recommendations`            | yes          | Derived; withdrawn when its exercise or basis is removed (the user saying no is `DISMISSED`)                   |
 
 ### Unique rules and soft delete
 
@@ -166,6 +168,7 @@ treat a unique violation (`P2002`) as a conflict.
 | `center_devices (center_id, label)`                                                   | `center_devices_center_id_label_live_key` (partial)                                                      | No — the label can be reused                                         |
 | `schedule_templates (center_id, day, start, effective_from)`                          | `schedule_templates_center_day_start_effective_live_key` (partial)                                       | No — the same hours can be re-created                                |
 | `time_slots (center_id, start_at)`                                                    | `time_slots_center_id_start_at_live_key` (partial)                                                       | No — the slot can be generated again                                 |
+| `auth_throttles (scope, key_hash)`                                                    | `auth_throttles_scope_key_hash_live_key` (partial)                                                       | No — not removed in practice; the counter is reset, not deleted      |
 | `performance_level_criteria (level, difficulty, effective_from)`                      | `performance_level_criteria_level_difficulty_effective_live_key` (partial)                               | No — a corrected row can replace it                                  |
 | One active booking per user per slot / per day                                        | `bookings_active_slot_user_key`, `bookings_active_user_day_key` (partial, now also `deleted_at IS NULL`) | No — a removed booking frees the seat rule                           |
 | One current level per user per difficulty                                             | `user_performance_levels_current_key` (partial, now also `deleted_at IS NULL`)                           | No                                                                   |
@@ -177,9 +180,9 @@ treat a unique violation (`P2002`) as a conflict.
 
 ## Rules enforced by the database
 
-These live as hand-written SQL at the end of the migrations (`init`, then
-`infra_soft_delete_everywhere`) because Prisma cannot express them. Prisma Migrate leaves
-them alone when diffing.
+These live as hand-written SQL at the end of the migrations (`init`,
+`infra_soft_delete_everywhere`, then `identity_auth_throttles`) because Prisma cannot
+express them. Prisma Migrate leaves them alone when diffing.
 
 | Rule                                                           | Mechanism                                                     |
 | -------------------------------------------------------------- | ------------------------------------------------------------- |
@@ -188,6 +191,7 @@ them alone when diffing.
 | A slot can never be overbooked                                 | `CHECK (booked_count BETWEEN 0 AND capacity)` on `time_slots` |
 | One current level per user per difficulty (live rows)          | partial unique index `user_performance_levels_current_key`    |
 | Phone, code, label, template, slot, criterion unique when live | partial unique indexes `…_live_key` (see Soft delete)         |
+| One throttle counter per scope and key (live rows)             | partial unique index `auth_throttles_scope_key_hash_live_key` |
 | No row disappears as a side effect of a delete                 | no `ON DELETE CASCADE` on any foreign key                     |
 | An ACTIVE device has an approver and approval time             | CHECK on `center_devices`                                     |
 | A CENTER training session names its center                     | CHECK on `training_sessions`                                  |
