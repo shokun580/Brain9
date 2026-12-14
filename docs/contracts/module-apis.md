@@ -10,7 +10,7 @@ All Server Actions return `ActionResult<T>` from `@/shared/lib/action-result`.
 
 | Export                                           | Status        | Used for                                                             |
 | ------------------------------------------------ | ------------- | -------------------------------------------------------------------- |
-| `getCurrentUser(): Promise<CurrentUser \| null>` | ✅ (dev stub) | Authorize every query and action                                     |
+| `getCurrentUser(): Promise<CurrentUser \| null>` | ✅            | Authorize every query and action                                     |
 | `requireUser()`, `requireAdmin()`                | ✅            | Pages that need a signed-in user / admin                             |
 | `recordAudit(entry)`                             | ✅            | Admin changes, access to other people's data                         |
 | `CurrentUser` type                               | ✅            | `{ id, role, firstName, lastName, context, centerId, deviceId }`     |
