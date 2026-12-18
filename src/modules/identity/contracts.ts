@@ -49,6 +49,8 @@ export const AUTH_MESSAGES = {
   consentPersonalData: "กรุณายินยอมให้เก็บชื่อและเบอร์โทรศัพท์",
   consentCognitiveData: "กรุณายินยอมให้เก็บผลการฝึกสมอง",
   signUpInvalid: "ข้อมูลยังไม่ครบ กรุณาตรวจสอบอีกครั้ง",
+  tooManyResetRequests: "มีการขอตั้งรหัสใหม่จากที่นี่หลายครั้ง กรุณาลองใหม่ภายหลัง หรือแจ้งเจ้าหน้าที่ศูนย์",
+  resetUnusable: "คำขอตั้งรหัสใหม่นี้ใช้ไม่ได้แล้ว กรุณาขอให้เจ้าหน้าที่โทรกลับอีกครั้ง",
 } as const;
 
 /** A Thai mobile or landline number as `PhonePad` sends it: 10 digits starting with 0. */

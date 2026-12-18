@@ -1,0 +1,37 @@
+/**
+ * Forgotten-PIN requests as pure rules, testable without a database or a clock
+ * (docs/decisions.md, 2026-11-26). Expiry is decided by comparing `expires_at` with the
+ * clock; nothing rewrites a row when it expires.
+ */
+import type { PinResetStatus } from "@/generated/prisma/enums";
+
+/** Name of the HttpOnly cookie that ties a request to the browser that made it. */
+export const PIN_RESET_COOKIE = "brain9_pin_reset";
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/** A request waits this long for staff to call back. Also the cookie's lifetime. */
+export const PENDING_TTL_MS = 7 * 24 * HOUR_MS;
+
+/** After staff allow it, the new PIN can be set for this long. */
+export const APPROVED_TTL_MS = 24 * HOUR_MS;
+
+export function pendingExpiry(now: Date): Date {
+  return new Date(now.getTime() + PENDING_TTL_MS);
+}
+
+export function approvedExpiry(now: Date): Date {
+  return new Date(now.getTime() + APPROVED_TTL_MS);
+}
+
+/** Where a request stands now: its stored status, or EXPIRED once a live one ran out. */
+export type PinResetState = PinResetStatus | "EXPIRED";
+
+export function pinResetState(
+  request: { status: PinResetStatus; expiresAt: Date },
+  now: Date,
+): PinResetState {
+  const live = request.status === "PENDING" || request.status === "APPROVED";
+  if (live && request.expiresAt.getTime() <= now.getTime()) return "EXPIRED";
+  return request.status;
+}

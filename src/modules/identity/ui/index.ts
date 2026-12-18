@@ -9,3 +9,6 @@ export { ProfileName } from "./ProfileName";
 export { SignOutButton } from "./SignOutButton";
 export { NewPinStep } from "./NewPinStep";
 export { SignUp } from "./SignUp";
+export { ForgotPin } from "./ForgotPin";
+export { NewPin } from "./NewPin";
+export { NewPinGate } from "./NewPinGate";

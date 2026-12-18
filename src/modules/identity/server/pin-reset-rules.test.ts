@@ -1,0 +1,43 @@
+import { describe, expect, it } from "vitest";
+import {
+  APPROVED_TTL_MS,
+  approvedExpiry,
+  PENDING_TTL_MS,
+  pendingExpiry,
+  pinResetState,
+} from "./pin-reset-rules";
+
+const NOW = new Date("2026-12-18T07:00:00.000Z");
+const HOUR = 60 * 60 * 1000;
+const at = (ms: number) => new Date(NOW.getTime() + ms);
+
+describe("expiry times", () => {
+  it("gives a PENDING request 7 days and an APPROVED one 24 hours", () => {
+    expect(PENDING_TTL_MS).toBe(7 * 24 * HOUR);
+    expect(APPROVED_TTL_MS).toBe(24 * HOUR);
+    expect(pendingExpiry(NOW)).toEqual(at(7 * 24 * HOUR));
+    expect(approvedExpiry(NOW)).toEqual(at(24 * HOUR));
+  });
+});
+
+describe("pinResetState", () => {
+  it.each(["PENDING", "APPROVED"] as const)("keeps a %s request until it expires", (status) => {
+    expect(pinResetState({ status, expiresAt: at(1) }, NOW)).toBe(status);
+  });
+
+  it.each(["PENDING", "APPROVED"] as const)(
+    "turns a %s request EXPIRED exactly at expires_at and after",
+    (status) => {
+      expect(pinResetState({ status, expiresAt: NOW }, NOW)).toBe("EXPIRED");
+      expect(pinResetState({ status, expiresAt: at(-HOUR) }, NOW)).toBe("EXPIRED");
+    },
+  );
+
+  it.each(["REJECTED", "USED", "CANCELLED"] as const)(
+    "leaves a finished %s request as it is, whatever the time",
+    (status) => {
+      expect(pinResetState({ status, expiresAt: at(-HOUR) }, NOW)).toBe(status);
+      expect(pinResetState({ status, expiresAt: at(HOUR) }, NOW)).toBe(status);
+    },
+  );
+});
