@@ -6,8 +6,8 @@ Every table, column and foreign key of the database, generated from
 `prisma/schema/*.prisma` and `prisma/migrations/`. What each table is for, and the rules
 the diagrams cannot show, are in [`database.md`](database.md).
 
-- 24 tables, 348 columns, 62 foreign keys.
-- 20 tables carry `deleted_at`. The 4 append-only ledgers do not:
+- 26 tables, 369 columns, 64 foreign keys.
+- 22 tables carry `deleted_at`. The 4 append-only ledgers do not:
   `item_results`, `item_attempts`, `user_consents`, `audit_logs`.
 
 ## How to read the diagrams
@@ -24,7 +24,7 @@ the diagrams cannot show, are in [`database.md`](database.md).
 
 ## Overview
 
-All 24 tables with their key columns only, and the 46 foreign keys that give the
+All 26 tables with their key columns only, and the 47 foreign keys that give the
 database its structure.
 
 ```mermaid
@@ -162,6 +162,14 @@ erDiagram
         uuid target_user_id FK
         uuid device_id FK
     }
+    auth_throttles {
+        uuid id PK
+    }
+    pin_reset_requests {
+        uuid id PK
+        uuid user_id FK, UK
+        uuid handled_by_id FK
+    }
     training_sessions ||--o| session_summaries : "session_id"
     users ||--o{ session_summaries : "user_id"
     courses ||--o{ session_summaries : "course_id"
@@ -208,9 +216,10 @@ erDiagram
     users ||--o{ data_subject_requests : "user_id"
     users |o--o{ audit_logs : "target_user_id"
     center_devices |o--o{ audit_logs : "device_id"
+    users ||--o{ pin_reset_requests : "user_id"
 ```
 
-The overview leaves out the lines of 16 foreign keys that point at `users.id` to record
+The overview leaves out the lines of 17 foreign keys that point at `users.id` to record
 who did something. Their columns are still in the boxes, and the lines are in the diagram
 of each lane below:
 
@@ -230,12 +239,13 @@ of each lane below:
 - `user_consents.recorded_by_id`
 - `data_subject_requests.handled_by_id`
 - `audit_logs.actor_id`
+- `pin_reset_requests.handled_by_id`
 
 ## identity
 
 Users, login, PDPA consent, data-subject requests, the audit trail, centers and center devices. Schema: `identity.prisma`, `centers.prisma`.
 
-Every column of the lane's 9 tables and their 20 foreign keys. A table of another
+Every column of the lane's 11 tables and their 22 foreign keys. A table of another
 lane appears with its `id` only.
 
 ```mermaid
@@ -292,6 +302,7 @@ erDiagram
     users {
         uuid id PK
         varchar(20) phone UK
+        varchar(30) username UK
         varchar(100) first_name
         varchar(100) last_name
         UserRole role
@@ -390,6 +401,30 @@ erDiagram
         varchar(45) ip_address
         timestamptz created_at
     }
+    auth_throttles {
+        uuid id PK
+        AuthThrottleScope scope
+        char(64) key_hash
+        timestamptz window_started_at
+        int count
+        timestamptz blocked_until
+        timestamptz updated_at
+        timestamptz deleted_at
+    }
+    pin_reset_requests {
+        uuid id PK
+        uuid user_id FK, UK
+        PinResetStatus status
+        char(64) token_hash UK
+        timestamptz requested_at
+        varchar(45) ip_address
+        varchar(500) user_agent
+        uuid handled_by_id FK
+        timestamptz handled_at
+        timestamptz expires_at
+        timestamptz used_at
+        timestamptz deleted_at
+    }
     bookings {
         uuid id PK
     }
@@ -411,6 +446,8 @@ erDiagram
     users |o--o{ data_subject_requests : "handled_by_id"
     users |o--o{ audit_logs : "actor_id, target_user_id"
     center_devices |o--o{ audit_logs : "device_id"
+    users ||--o{ pin_reset_requests : "user_id"
+    users |o--o{ pin_reset_requests : "handled_by_id"
 ```
 
 ## booking
@@ -809,6 +846,9 @@ schema:
 - `bookings` (`user_id`, `slot_date`) where `status IN ('BOOKED', 'CHECKED_IN', 'COMPLETED') AND deleted_at IS NULL`
 - `performance_level_criteria` (`level`, `difficulty_level`, `effective_from`) where `deleted_at IS NULL`
 - `user_performance_levels` (`user_id`, `difficulty_level`) where `is_current AND deleted_at IS NULL`
+- `auth_throttles` (`scope`, `key_hash`) where `deleted_at IS NULL`
+- `users` (`username`) where `deleted_at IS NULL AND username IS NOT NULL`
+- `pin_reset_requests` (`user_id`) where `status = 'PENDING' AND deleted_at IS NULL`
 
 Plain unique indexes over several columns:
 
