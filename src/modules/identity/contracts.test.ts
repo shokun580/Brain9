@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  CONSENT_POLICY,
+  isWeakPin,
+  newPinSchema,
   passwordSignInSchema,
   phoneSchema,
   pinSchema,
   pinSignInSchema,
+  signUpSchema,
   usernameSchema,
 } from "./contracts";
 
@@ -84,5 +88,76 @@ describe("passwordSignInSchema", () => {
     expect(
       passwordSignInSchema.safeParse({ username: "admin", password: "x".repeat(73) }).success,
     ).toBe(false);
+  });
+});
+
+describe("isWeakPin", () => {
+  it.each(["0000", "1111", "5555", "9999", "1234", "4321"])("%s is weak", (pin) => {
+    expect(isWeakPin(pin)).toBe(true);
+  });
+
+  it.each(["5927", "1235", "2345", "1122", "0001", "4320"])("%s is not weak", (pin) => {
+    expect(isWeakPin(pin)).toBe(false);
+  });
+});
+
+describe("newPinSchema", () => {
+  it("refuses a weak PIN with its own message", () => {
+    const result = newPinSchema.safeParse("1111");
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]?.message).toContain("คาดเดาได้ง่าย");
+  });
+
+  it("accepts a four-digit PIN that is not weak", () => {
+    expect(newPinSchema.safeParse("5927").success).toBe(true);
+  });
+});
+
+describe("signUpSchema", () => {
+  const valid = {
+    phone: "0812345678",
+    pin: "5927",
+    firstName: "  ทดสอบ ",
+    lastName: "ระบบ",
+    terms: true,
+    personalData: true,
+    cognitiveData: true,
+    privacyPolicyId: "019b0000-0000-7000-8000-000000000001",
+    termsPolicyId: "019b0000-0000-7000-8000-000000000002",
+  };
+
+  it("accepts a complete sign-up and trims the names", () => {
+    const result = signUpSchema.safeParse(valid);
+    expect(result.success).toBe(true);
+    expect(result.data?.firstName).toBe("ทดสอบ");
+  });
+
+  it.each(["terms", "personalData", "cognitiveData"] as const)(
+    "needs %s ticked, and names the box that was left empty",
+    (box) => {
+      const result = signUpSchema.safeParse({ ...valid, [box]: false });
+      expect(result.success).toBe(false);
+      expect(result.error?.issues.map((issue) => issue.path[0])).toEqual([box]);
+    },
+  );
+
+  it("refuses a name that is only spaces, or longer than 100 characters", () => {
+    expect(signUpSchema.safeParse({ ...valid, firstName: "   " }).success).toBe(false);
+    expect(signUpSchema.safeParse({ ...valid, lastName: "ก".repeat(101) }).success).toBe(false);
+  });
+
+  it("refuses a weak PIN and a policy id that is not a uuid", () => {
+    expect(signUpSchema.safeParse({ ...valid, pin: "4321" }).success).toBe(false);
+    expect(signUpSchema.safeParse({ ...valid, termsPolicyId: "latest" }).success).toBe(false);
+  });
+});
+
+describe("CONSENT_POLICY", () => {
+  it("points the terms at the terms of use and both data purposes at the privacy notice", () => {
+    expect(CONSENT_POLICY).toEqual({
+      TERMS_OF_USE: "TERMS_OF_USE",
+      PERSONAL_DATA: "PRIVACY_NOTICE",
+      COGNITIVE_DATA: "PRIVACY_NOTICE",
+    });
   });
 });
