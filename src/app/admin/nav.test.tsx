@@ -12,7 +12,12 @@ describe("adminNav", () => {
 
   it("lists the agreed routes of each section in order", () => {
     expect(hrefsOf("overview")).toEqual(["/admin"]);
-    expect(hrefsOf("people")).toEqual(["/admin/users", "/admin/privacy", "/admin/centers"]);
+    expect(hrefsOf("people")).toEqual([
+      "/admin/users",
+      "/admin/users/pin-resets",
+      "/admin/privacy",
+      "/admin/centers",
+    ]);
     expect(hrefsOf("booking")).toEqual(["/admin/schedule", "/admin/bookings"]);
     expect(hrefsOf("content")).toEqual(["/admin/content/courses", "/admin/analytics"]);
   });

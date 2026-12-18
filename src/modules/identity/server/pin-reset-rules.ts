@@ -35,3 +35,20 @@ export function pinResetState(
   if (live && request.expiresAt.getTime() <= now.getTime()) return "EXPIRED";
   return request.status;
 }
+
+/** What staff decide after calling back. */
+export type PinResetDecision = "APPROVE" | "REJECT";
+
+/**
+ * Which status a request may move to when staff decide (issue #26). Only a PENDING request
+ * that has not expired can be allowed or refused; anything else answers null, and the action
+ * reports a conflict without changing the row.
+ */
+export function decidedPinResetStatus(
+  request: { status: PinResetStatus; expiresAt: Date },
+  decision: PinResetDecision,
+  now: Date,
+): Extract<PinResetStatus, "APPROVED" | "REJECTED"> | null {
+  if (pinResetState(request, now) !== "PENDING") return null;
+  return decision === "APPROVE" ? "APPROVED" : "REJECTED";
+}
