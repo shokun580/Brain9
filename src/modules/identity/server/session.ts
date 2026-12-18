@@ -1,6 +1,7 @@
 import "server-only";
 import { after } from "next/server";
 import { cookies, headers } from "next/headers";
+import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/shared/lib/db";
 import type { SessionEndReason, UsageContext, UserRole } from "@/generated/prisma/enums";
 import type { CurrentUser } from "../contracts";
@@ -166,4 +167,21 @@ export async function endCurrentSession(reason: SessionEndReason): Promise<void>
   }
 
   cookieStore.set(SESSION_COOKIE, "", { ...cookieAttributes(), maxAge: 0 });
+}
+
+/**
+ * Ends every open session of an account, on every device: after a PIN reset is allowed
+ * (#26) or a new PIN is set (#25); later on suspension (ID-10) and a reset at a center
+ * (ID-12). Pass the transaction client to make it part of a larger change.
+ */
+export async function endAllSessionsForUser(
+  userId: string,
+  reason: SessionEndReason,
+  client: Prisma.TransactionClient = db,
+): Promise<number> {
+  const { count } = await client.authSession.updateMany({
+    where: { userId, endedAt: null },
+    data: { endedAt: new Date(), endReason: reason },
+  });
+  return count;
 }
