@@ -70,6 +70,15 @@ enum DataRequestStatus {
   CANCELLED
 }
 
+/// Where a forgotten-PIN request stands (issue #25, #26).
+enum PinResetStatus {
+  PENDING /// Asked on /login/forgot; staff have not called back yet. Expires after 7 days.
+  APPROVED /// Staff called back and allowed a new PIN. Usable for 24 hours.
+  REJECTED /// Staff refused after calling back.
+  USED /// The new PIN was set.
+  CANCELLED /// Replaced by a newer request of the same account.
+}
+
 /// What an `auth_throttles` row counts. Limits per scope: src/modules/identity/server/throttle-rules.ts.
 enum AuthThrottleScope {
   LOGIN_PHONE /// Failed elderly sign-ins for one phone number.
@@ -128,6 +137,8 @@ model User {
   dataRequestsHandled DataSubjectRequest[] @relation("DataRequestHandler")
   auditLogsAsActor    AuditLog[]           @relation("AuditActor")
   auditLogsAsTarget   AuditLog[]           @relation("AuditTarget")
+  pinResetRequests    PinResetRequest[]    @relation("PinResetSubject")
+  pinResetsHandled    PinResetRequest[]    @relation("PinResetHandler")
 
   // --- centers (back-relations) ---
   devicesRegistered CenterDevice[] @relation("DeviceRegisteredBy")
@@ -336,4 +347,34 @@ model AuthThrottle {
   deletedAt       DateTime?         @map("deleted_at") @db.Timestamptz(3)
 
   @@map("auth_throttles")
+}
+
+/// A forgotten-PIN request: the person asks on /login/forgot, staff call the registered
+/// number back and allow or refuse it, then the browser that asked sets a new PIN
+/// (docs/decisions.md, 2026-11-26). Only that browser holds the token; the table keeps its
+/// SHA-256. At most one PENDING request per account among live rows: hand-written partial
+/// index `pin_reset_requests_user_pending_key`.
+model PinResetRequest {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  userId      String         @map("user_id") @db.Uuid
+  status      PinResetStatus @default(PENDING)
+  /// SHA-256 (hex) of the token in the asking browser's `brain9_pin_reset` cookie.
+  tokenHash   String         @unique @map("token_hash") @db.Char(64)
+  requestedAt DateTime       @default(now()) @map("requested_at") @db.Timestamptz(3)
+  ipAddress   String?        @map("ip_address") @db.VarChar(45)
+  userAgent   String?        @map("user_agent") @db.VarChar(500)
+  /// The ADMIN who allowed or refused it.
+  handledById String?        @map("handled_by_id") @db.Uuid
+  handledAt   DateTime?      @map("handled_at") @db.Timestamptz(3)
+  /// 7 days after the request while PENDING; 24 hours after approval once APPROVED.
+  expiresAt   DateTime       @map("expires_at") @db.Timestamptz(3)
+  usedAt      DateTime?      @map("used_at") @db.Timestamptz(3)
+  deletedAt   DateTime?      @map("deleted_at") @db.Timestamptz(3)
+
+  user      User  @relation("PinResetSubject", fields: [userId], references: [id], onDelete: Restrict)
+  handledBy User? @relation("PinResetHandler", fields: [handledById], references: [id], onDelete: Restrict)
+
+  @@index([status, requestedAt])
+  @@index([userId, requestedAt])
+  @@map("pin_reset_requests")
 }

@@ -7,7 +7,7 @@ export const metadata = { title: "เข้าสู่ระบบ" };
 export default function Page() {
   return (
     <Reveal fallback={<ElderAuthSkeleton />}>
-      <SignInGate>
+      <SignInGate pinReset>
         <SignInEntry />
       </SignInGate>
     </Reveal>
