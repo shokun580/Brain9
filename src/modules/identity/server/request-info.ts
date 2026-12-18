@@ -4,6 +4,7 @@
  * The rate limits (#20) will key on the same IP address.
  */
 import { isIP } from "node:net";
+import { clientIpFromForwardedFor, UNKNOWN_CLIENT_IP } from "./client-ip-rules";
 
 /** Lengths of `auth_sessions.ip_address` and `auth_sessions.user_agent`. */
 export const IP_ADDRESS_MAX_LENGTH = 45;
@@ -19,8 +20,10 @@ type HeaderReader = { get(name: string): string | null };
  * a plain IPv4 / IPv6 address is ignored rather than stored.
  */
 export function clientIpFromHeaders(headers: HeaderReader): string | null {
-  const forwarded = headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const candidate = forwarded || headers.get("x-real-ip")?.trim();
+  // The same first-address rule as clientIp() (the throttle key), plus a check that the
+  // value really is an address before it is stored.
+  const forwarded = clientIpFromForwardedFor(headers.get("x-forwarded-for"));
+  const candidate = forwarded !== UNKNOWN_CLIENT_IP ? forwarded : headers.get("x-real-ip")?.trim();
   if (!candidate || candidate.length > IP_ADDRESS_MAX_LENGTH) return null;
   return isIP(candidate) === 0 ? null : candidate;
 }

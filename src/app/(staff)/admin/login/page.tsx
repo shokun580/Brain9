@@ -1,9 +1,16 @@
-import { ComingSoon } from "@/shared/ui";
+import { SignInGate, StaffAuthSkeleton, StaffSignInForm } from "@/modules/identity/ui";
+import { Reveal } from "@/shared/ui";
 
 export const metadata = { title: "เข้าสู่ระบบสำหรับผู้ดูแล" };
 
-// OWNER: identity module. Replace this placeholder with the real page (issue #22), built from
-// the recipe "Staff sign-in" in docs/design-system.md.
+// OWNER: identity. Thin: the (staff) layout draws the frame, and the gate reads the session
+// inside Reveal so a signed-in visitor is sent on.
 export default function Page() {
-  return <ComingSoon title="เข้าสู่ระบบสำหรับผู้ดูแล" owner="identity" />;
+  return (
+    <Reveal fallback={<StaffAuthSkeleton />}>
+      <SignInGate>
+        <StaffSignInForm />
+      </SignInGate>
+    </Reveal>
+  );
 }
