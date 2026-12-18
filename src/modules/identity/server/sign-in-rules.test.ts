@@ -103,3 +103,53 @@ describe("doorAccepts", () => {
     expect(doorAccepts(STAFF_DOOR, { ...elder, role: "ADMIN" })).toBe(false);
   });
 });
+
+describe("signInOutcome — staff door (#22)", () => {
+  const door = STAFF_DOOR;
+
+  it("is SUCCESS only for the right password on an active ADMIN", () => {
+    expect(signInOutcome({ blocked: false, door, account: admin, credentialMatches: true })).toBe(
+      "SUCCESS",
+    );
+  });
+
+  it("is BLOCKED first", () => {
+    expect(signInOutcome({ blocked: true, door, account: admin, credentialMatches: true })).toBe(
+      "BLOCKED",
+    );
+  });
+
+  it("is WRONG_CREDENTIAL for an unknown username or a wrong password", () => {
+    expect(signInOutcome({ blocked: false, door, account: null, credentialMatches: false })).toBe(
+      "WRONG_CREDENTIAL",
+    );
+    expect(signInOutcome({ blocked: false, door, account: admin, credentialMatches: false })).toBe(
+      "WRONG_CREDENTIAL",
+    );
+  });
+
+  it("is WRONG_CREDENTIAL for an elderly account, or a USER with a password", () => {
+    expect(signInOutcome({ blocked: false, door, account: elder, credentialMatches: true })).toBe(
+      "WRONG_CREDENTIAL",
+    );
+    expect(
+      signInOutcome({
+        blocked: false,
+        door,
+        account: { ...admin, role: "USER" },
+        credentialMatches: true,
+      }),
+    ).toBe("WRONG_CREDENTIAL");
+  });
+
+  it("is NOT_ACTIVE for the right password on a suspended ADMIN", () => {
+    expect(
+      signInOutcome({
+        blocked: false,
+        door,
+        account: { ...admin, status: "SUSPENDED" },
+        credentialMatches: true,
+      }),
+    ).toBe("NOT_ACTIVE");
+  });
+});

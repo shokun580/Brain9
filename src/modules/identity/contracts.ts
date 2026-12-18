@@ -34,6 +34,10 @@ export const AUTH_MESSAGES = {
   accountNotActive: "บัญชีนี้ยังใช้งานไม่ได้ กรุณาแจ้งเจ้าหน้าที่ศูนย์",
   phoneFormat: "เบอร์โทรศัพท์ต้องมี 10 หลักและขึ้นต้นด้วย 0 กรุณาตรวจสอบอีกครั้ง",
   pinFormat: "รหัสต้องมี 4 หลัก กรุณาใส่อีกครั้ง",
+  wrongPassword: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง",
+  staffAccountNotActive: "บัญชีนี้ยังใช้งานไม่ได้ กรุณาติดต่อผู้ดูแลระบบ",
+  usernameFormat: "ชื่อผู้ใช้ต้องมี 3 ถึง 30 ตัว ขึ้นต้นด้วยตัวอักษรภาษาอังกฤษ และใช้ได้เฉพาะ a-z 0-9 . - _",
+  passwordFormat: "กรุณาใส่รหัสผ่าน ไม่เกิน 72 ตัวอักษร",
 } as const;
 
 /** A Thai mobile or landline number as `PhonePad` sends it: 10 digits starting with 0. */
@@ -49,3 +53,26 @@ export const pinSchema = z
 /** Input of `signInWithPinAction`. */
 export const pinSignInSchema = z.object({ phone: phoneSchema, pin: pinSchema });
 export type PinSignInInput = z.infer<typeof pinSignInSchema>;
+
+/**
+ * A staff username: trimmed and lower-cased first, so `Somchai.K` and `somchai.k` are the
+ * same account, then 3 to 30 characters starting with a letter.
+ */
+export const usernameSchema = z
+  .string({ error: AUTH_MESSAGES.usernameFormat })
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z][a-z0-9._-]{2,29}$/, { error: AUTH_MESSAGES.usernameFormat });
+
+/**
+ * Input of `signInWithPasswordAction`. The 12-character minimum applies where a password is
+ * set, not here; 72 is bcrypt's limit.
+ */
+export const passwordSignInSchema = z.object({
+  username: usernameSchema,
+  password: z
+    .string({ error: AUTH_MESSAGES.passwordFormat })
+    .min(1, { error: AUTH_MESSAGES.passwordFormat })
+    .max(72, { error: AUTH_MESSAGES.passwordFormat }),
+});
+export type PasswordSignInInput = z.infer<typeof passwordSignInSchema>;
