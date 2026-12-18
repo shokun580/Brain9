@@ -70,6 +70,16 @@ enum DataRequestStatus {
   CANCELLED
 }
 
+/// What an `auth_throttles` row counts. Limits per scope: src/modules/identity/server/throttle-rules.ts.
+enum AuthThrottleScope {
+  LOGIN_PHONE /// Failed elderly sign-ins for one phone number.
+  LOGIN_USERNAME /// Failed staff sign-ins for one username.
+  LOGIN_IP /// Failed sign-ins from one IP address.
+  SIGNUP_CHECK_IP /// "Is this number free?" checks from one IP address.
+  SIGNUP_IP /// Accounts created from one IP address.
+  PIN_RESET_IP /// PIN reset requests from one IP address.
+}
+
 model User {
   id                  String         @id @default(uuid(7)) @db.Uuid
   /// Login identifier. Digits only, normalised (e.g. 0812345678). NULL once anonymized.
@@ -303,4 +313,23 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([action, createdAt(sort: Desc)])
   @@map("audit_logs")
+}
+
+/// Abuse-protection counters for sign-in, sign-up and PIN reset (docs/decisions.md,
+/// 2026-11-26, "Lockout" and "Abuse protection"). One row per (scope, key), reused for every
+/// later window and never deleted. Unique among live rows through the hand-written partial
+/// index `auth_throttles_scope_key_hash_live_key`, so look a row up with `findFirst` +
+/// `notDeleted`.
+model AuthThrottle {
+  id              String            @id @default(uuid(7)) @db.Uuid
+  scope           AuthThrottleScope
+  /// SHA-256 (hex) of the phone number, username or IP address. The plain value is never stored.
+  keyHash         String            @map("key_hash") @db.Char(64)
+  windowStartedAt DateTime          @map("window_started_at") @db.Timestamptz(3)
+  count           Int               @default(0)
+  blockedUntil    DateTime?         @map("blocked_until") @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?         @map("deleted_at") @db.Timestamptz(3)
+
+  @@map("auth_throttles")
 }
