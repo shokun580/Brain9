@@ -3,3 +3,5 @@ export { ElderAuthSkeleton } from "./ElderAuthSkeleton";
 export { PinSignIn } from "./PinSignIn";
 export { SignInEntry } from "./SignInEntry";
 export { SignInGate } from "./SignInGate";
+export { StaffAuthSkeleton } from "./StaffAuthSkeleton";
+export { StaffSignInForm } from "./StaffSignInForm";

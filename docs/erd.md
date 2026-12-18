@@ -6,7 +6,7 @@ Every table, column and foreign key of the database, generated from
 `prisma/schema/*.prisma` and `prisma/migrations/`. What each table is for, and the rules
 the diagrams cannot show, are in [`database.md`](database.md).
 
-- 25 tables, 356 columns, 62 foreign keys.
+- 25 tables, 357 columns, 62 foreign keys.
 - 21 tables carry `deleted_at`. The 4 append-only ledgers do not:
   `item_results`, `item_attempts`, `user_consents`, `audit_logs`.
 
@@ -295,6 +295,7 @@ erDiagram
     users {
         uuid id PK
         varchar(20) phone UK
+        varchar(30) username UK
         varchar(100) first_name
         varchar(100) last_name
         UserRole role
@@ -823,6 +824,7 @@ schema:
 - `performance_level_criteria` (`level`, `difficulty_level`, `effective_from`) where `deleted_at IS NULL`
 - `user_performance_levels` (`user_id`, `difficulty_level`) where `is_current AND deleted_at IS NULL`
 - `auth_throttles` (`scope`, `key_hash`) where `deleted_at IS NULL`
+- `users` (`username`) where `deleted_at IS NULL AND username IS NOT NULL`
 
 Plain unique indexes over several columns:
 

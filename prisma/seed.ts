@@ -38,6 +38,8 @@ function demoSecret(name: string, localDefault: string): string {
 const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
 const ADMIN_PHONE = "0800000001";
+/** Staff sign in on /admin/login with this username (password: SEED_ADMIN_PASSWORD). */
+const ADMIN_USERNAME = "admin";
 const USER_PHONE = "0800000002";
 
 async function seedIdentity() {
@@ -52,11 +54,17 @@ async function seedIdentity() {
       },
     }));
 
+  const existingAdmin = await db.user.findFirst({ where: { phone: ADMIN_PHONE, deletedAt: null } });
+  // A database seeded before staff had usernames gets one now.
+  if (existingAdmin && !existingAdmin.username) {
+    await db.user.update({ where: { id: existingAdmin.id }, data: { username: ADMIN_USERNAME } });
+  }
   const admin =
-    (await db.user.findFirst({ where: { phone: ADMIN_PHONE, deletedAt: null } })) ??
+    existingAdmin ??
     (await db.user.create({
       data: {
         phone: ADMIN_PHONE,
+        username: ADMIN_USERNAME,
         firstName: "ผู้ดูแล",
         lastName: "ตัวอย่าง",
         role: "ADMIN",

@@ -227,6 +227,8 @@ Create a GitHub Project (board layout) named "Brain9", add the columns from
    SEED_ADMIN_PASSWORD='<choose>' SEED_USER_PIN='<choose>' pnpm db:seed
    ```
 
+   The demo admin signs in at `/admin/login` with the username `admin` and that password.
+
 5. Production gets its first admin through a one-off script the identity lane will add;
    production is never seeded with demo data.
 

@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { phoneSchema, pinSchema, pinSignInSchema } from "./contracts";
+import {
+  passwordSignInSchema,
+  phoneSchema,
+  pinSchema,
+  pinSignInSchema,
+  usernameSchema,
+} from "./contracts";
 
 describe("phoneSchema", () => {
   it.each(["0812345678", "0212345678", "0000000000"])("accepts %s", (phone) => {
@@ -38,5 +44,45 @@ describe("pinSignInSchema", () => {
     expect(pinSignInSchema.safeParse({ phone: "0812345678", pin: "5820" }).success).toBe(true);
     expect(pinSignInSchema.safeParse({ phone: "0812345678" }).success).toBe(false);
     expect(pinSignInSchema.safeParse({ pin: "5820" }).success).toBe(false);
+  });
+});
+
+describe("usernameSchema", () => {
+  it("trims and lower-cases before checking, so case does not make a second account", () => {
+    expect(usernameSchema.parse("  Somchai.K ")).toBe("somchai.k");
+    expect(usernameSchema.parse("ADMIN")).toBe("admin");
+  });
+
+  it.each(["abc", "a1_b-c.d", "a".repeat(30)])("accepts %s", (username) => {
+    expect(usernameSchema.safeParse(username).success).toBe(true);
+  });
+
+  it.each([
+    ["too short", "ab"],
+    ["too long", "a".repeat(31)],
+    ["starting with a digit", "1admin"],
+    ["starting with a dot", ".admin"],
+    ["a space inside", "som chai"],
+    ["an @", "admin@center"],
+    ["Thai letters", "สมชาย"],
+    ["empty", ""],
+  ])("refuses %s", (_name, username) => {
+    expect(usernameSchema.safeParse(username).success).toBe(false);
+  });
+});
+
+describe("passwordSignInSchema", () => {
+  it("takes any password of 1 to 72 characters", () => {
+    expect(passwordSignInSchema.safeParse({ username: "admin", password: "x" }).success).toBe(true);
+    expect(
+      passwordSignInSchema.safeParse({ username: "admin", password: "x".repeat(72) }).success,
+    ).toBe(true);
+  });
+
+  it("refuses an empty or over-long password", () => {
+    expect(passwordSignInSchema.safeParse({ username: "admin", password: "" }).success).toBe(false);
+    expect(
+      passwordSignInSchema.safeParse({ username: "admin", password: "x".repeat(73) }).success,
+    ).toBe(false);
   });
 });

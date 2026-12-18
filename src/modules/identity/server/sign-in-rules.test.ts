@@ -134,3 +134,56 @@ describe("doorAccepts", () => {
     expect(doorAccepts(STAFF_DOOR, { ...elder, role: "ADMIN" })).toBe(false);
   });
 });
+
+describe("signInOutcome — staff door (#22)", () => {
+  const door = STAFF_DOOR;
+
+  it("is SUCCESS only for the right password on an active ADMIN", () => {
+    expect(
+      signInOutcome({ count: counted, door, account: admin, credentialMatches: true }),
+    ).toEqual({ kind: "SUCCESS" });
+  });
+
+  it("is WRONG_CREDENTIAL for an unknown username or a wrong password", () => {
+    expect(
+      signInOutcome({ count: counted, door, account: null, credentialMatches: false }),
+    ).toEqual(wrong);
+    expect(
+      signInOutcome({ count: counted, door, account: admin, credentialMatches: false }),
+    ).toEqual(wrong);
+  });
+
+  it("is WRONG_CREDENTIAL for an elderly account, or a USER with a password", () => {
+    expect(
+      signInOutcome({ count: counted, door, account: elder, credentialMatches: true }),
+    ).toEqual(wrong);
+    expect(
+      signInOutcome({
+        count: counted,
+        door,
+        account: { ...admin, role: "USER" },
+        credentialMatches: true,
+      }),
+    ).toEqual(wrong);
+  });
+
+  it("is NOT_ACTIVE for the right password on a suspended ADMIN", () => {
+    expect(
+      signInOutcome({
+        count: counted,
+        door,
+        account: { ...admin, status: "SUSPENDED" },
+        credentialMatches: true,
+      }),
+    ).toEqual({ kind: "NOT_ACTIVE" });
+  });
+
+  it("locks the username when a wrong password blocked it", () => {
+    const count = { identifierBlockedNow: true, addressBlockedNow: false };
+    expect(signInOutcome({ count, door, account: admin, credentialMatches: false })).toEqual({
+      kind: "WRONG_CREDENTIAL",
+      tooManyNow: true,
+      lockAccount: true,
+    });
+  });
+});
