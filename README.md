@@ -48,6 +48,17 @@ pnpm dev                # http://localhost:3000
 With `DEV_AUTH_ROLE="ADMIN"` in `.env.local` you are signed in as the demo admin (local
 only), so <http://localhost:3000/admin/content/courses> works straight away.
 
+To try the real sign-in instead, leave `DEV_AUTH_ROLE` out and use the demo accounts:
+
+| Who          | Where                                    | Sign in with                                    |
+| ------------ | ---------------------------------------- | ----------------------------------------------- |
+| Demo admin   | <http://localhost:3000/admin/login>      | username `admin`, password `brain9-local-admin` |
+| Demo elderly | <http://localhost:3000/login> → เข้าสู่ระบบ | phone `0800000002`, PIN `5927`                  |
+
+On staging the passwords are the `SEED_ADMIN_PASSWORD` and `SEED_USER_PIN` chosen when it
+was seeded (`docs/deployment.md`); the admin's username is `admin` there too. A database
+seeded before the demo PIN changed keeps the old `1234` until the demo user is re-created.
+
 ## Everyday commands
 
 | Command                                | What it does                                          |
