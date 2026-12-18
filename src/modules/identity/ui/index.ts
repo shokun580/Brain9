@@ -5,3 +5,5 @@ export { SignInEntry } from "./SignInEntry";
 export { SignInGate } from "./SignInGate";
 export { StaffAuthSkeleton } from "./StaffAuthSkeleton";
 export { StaffSignInForm } from "./StaffSignInForm";
+export { ProfileName } from "./ProfileName";
+export { SignOutButton } from "./SignOutButton";
