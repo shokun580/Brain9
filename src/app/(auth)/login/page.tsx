@@ -1,8 +1,15 @@
-import { ComingSoon } from "@/shared/ui";
+import { ElderAuthSkeleton, SignInEntry, SignInGate } from "@/modules/identity/ui";
+import { Reveal } from "@/shared/ui";
 
 export const metadata = { title: "เข้าสู่ระบบ" };
 
-// OWNER: identity module. Replace this placeholder with the real page.
+// OWNER: identity. Thin: the gate reads the session inside Reveal.
 export default function Page() {
-  return <ComingSoon title="เข้าสู่ระบบ" owner="identity" />;
+  return (
+    <Reveal fallback={<ElderAuthSkeleton />}>
+      <SignInGate>
+        <SignInEntry />
+      </SignInGate>
+    </Reveal>
+  );
 }
