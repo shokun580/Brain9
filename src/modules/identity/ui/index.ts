@@ -7,3 +7,5 @@ export { StaffAuthSkeleton } from "./StaffAuthSkeleton";
 export { StaffSignInForm } from "./StaffSignInForm";
 export { ProfileName } from "./ProfileName";
 export { SignOutButton } from "./SignOutButton";
+export { NewPinStep } from "./NewPinStep";
+export { SignUp } from "./SignUp";

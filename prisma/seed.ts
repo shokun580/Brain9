@@ -86,7 +86,7 @@ async function seedIdentity() {
         lastName: "ตัวอย่าง",
         role: "USER",
         credentialType: "PIN",
-        credentialHash: await bcrypt.hash(demoSecret("SEED_USER_PIN", "1234"), 10),
+        credentialHash: await bcrypt.hash(demoSecret("SEED_USER_PIN", "5927"), 10),
         credentialUpdatedAt: new Date(),
         birthDate: new Date("1955-04-12"),
         gender: "FEMALE",

@@ -1,6 +1,6 @@
 // Client-safe types and schemas for the identity module (no server imports here).
 import { z } from "zod";
-import type { UsageContext, UserRole } from "@/generated/prisma/enums";
+import type { ConsentPurpose, PolicyType, UsageContext, UserRole } from "@/generated/prisma/enums";
 
 export type { UsageContext, UserRole };
 
@@ -38,6 +38,17 @@ export const AUTH_MESSAGES = {
   staffAccountNotActive: "บัญชีนี้ยังใช้งานไม่ได้ กรุณาติดต่อผู้ดูแลระบบ",
   usernameFormat: "ชื่อผู้ใช้ต้องมี 3 ถึง 30 ตัว ขึ้นต้นด้วยตัวอักษรภาษาอังกฤษ และใช้ได้เฉพาะ a-z 0-9 . - _",
   passwordFormat: "กรุณาใส่รหัสผ่านให้ถูกต้อง",
+  weakPin: "รหัสนี้คาดเดาได้ง่าย กรุณาเลือกรหัสอื่น",
+  phoneTaken: "เบอร์โทรศัพท์นี้มีบัญชีอยู่แล้ว กรุณาเข้าสู่ระบบ",
+  tooManySignUps: "มีการสมัครสมาชิกจากที่นี่หลายครั้ง กรุณาลองใหม่ภายหลัง หรือแจ้งเจ้าหน้าที่ศูนย์",
+  policyChanged: "ข้อตกลงมีการปรับปรุงแล้ว กรุณาอ่านฉบับล่าสุดแล้วยืนยันอีกครั้ง",
+  signUpClosed: "ยังไม่เปิดรับสมัครสมาชิก กรุณาแจ้งเจ้าหน้าที่ศูนย์",
+  firstName: "กรุณาใส่ชื่อ",
+  lastName: "กรุณาใส่นามสกุล",
+  consentTerms: "กรุณายอมรับข้อตกลงการใช้งาน",
+  consentPersonalData: "กรุณายินยอมให้เก็บชื่อและเบอร์โทรศัพท์",
+  consentCognitiveData: "กรุณายินยอมให้เก็บผลการฝึกสมอง",
+  signUpInvalid: "ข้อมูลยังไม่ครบ กรุณาตรวจสอบอีกครั้ง",
 } as const;
 
 /** A Thai mobile or landline number as `PhonePad` sends it: 10 digits starting with 0. */
@@ -79,3 +90,49 @@ export const passwordSignInSchema = z.object({
     }),
 });
 export type PasswordSignInInput = z.infer<typeof passwordSignInSchema>;
+
+/**
+ * Whether a PIN is too easy to guess: four identical digits, 1234 and 4321 (decided
+ * 2026-11-26). Checked when a PIN is set — sign-up and a new PIN after a reset — never at
+ * sign-in, so an older weak PIN still signs in.
+ */
+export function isWeakPin(pin: string): boolean {
+  return /^(\d)\1{3}$/.test(pin) || pin === "1234" || pin === "4321";
+}
+
+/** A PIN being set: four digits and not weak. */
+export const newPinSchema = pinSchema.refine((pin) => !isWeakPin(pin), {
+  error: AUTH_MESSAGES.weakPin,
+});
+
+const nameSchema = (message: string) =>
+  z.string({ error: message }).trim().min(1, { error: message }).max(100, { error: message });
+
+const consentSchema = (message: string) => z.literal(true, { error: message });
+
+/** Input of `signUpAction`: the four steps of /signup and the two policies that were shown. */
+export const signUpSchema = z.object({
+  phone: phoneSchema,
+  pin: newPinSchema,
+  firstName: nameSchema(AUTH_MESSAGES.firstName),
+  lastName: nameSchema(AUTH_MESSAGES.lastName),
+  terms: consentSchema(AUTH_MESSAGES.consentTerms),
+  personalData: consentSchema(AUTH_MESSAGES.consentPersonalData),
+  cognitiveData: consentSchema(AUTH_MESSAGES.consentCognitiveData),
+  privacyPolicyId: z.uuid({ error: AUTH_MESSAGES.policyChanged }),
+  termsPolicyId: z.uuid({ error: AUTH_MESSAGES.policyChanged }),
+});
+export type SignUpInput = z.infer<typeof signUpSchema>;
+
+/**
+ * Which published document each consent points at: the terms for TERMS_OF_USE, the privacy
+ * notice for the two data purposes.
+ */
+export const CONSENT_POLICY: Record<ConsentPurpose, PolicyType> = {
+  TERMS_OF_USE: "TERMS_OF_USE",
+  PERSONAL_DATA: "PRIVACY_NOTICE",
+  COGNITIVE_DATA: "PRIVACY_NOTICE",
+};
+
+/** A published policy as the sign-up screen shows it. */
+export type PublishedPolicy = { id: string; title: string; summary: string; content: string };
