@@ -1,0 +1,5 @@
+// identity — UI entry point (`@/modules/identity/ui`). OWNER: Chanon (@chanon-max).
+export { ElderAuthSkeleton } from "./ElderAuthSkeleton";
+export { PinSignIn } from "./PinSignIn";
+export { SignInEntry } from "./SignInEntry";
+export { SignInGate } from "./SignInGate";
