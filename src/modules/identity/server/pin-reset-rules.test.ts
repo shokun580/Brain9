@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   APPROVED_TTL_MS,
+  decidedPinResetStatus,
   approvedExpiry,
   PENDING_TTL_MS,
   pendingExpiry,
@@ -60,4 +61,26 @@ describe("pinResetAskPlan (decided 2026-12-18)", () => {
       "CLOSE_EXPIRED_THEN_CREATE",
     );
   });
+});
+
+describe("decidedPinResetStatus", () => {
+  const pending = { status: "PENDING" as const, expiresAt: at(HOUR) };
+
+  it("moves a waiting request to APPROVED or REJECTED", () => {
+    expect(decidedPinResetStatus(pending, "APPROVE", NOW)).toBe("APPROVED");
+    expect(decidedPinResetStatus(pending, "REJECT", NOW)).toBe("REJECTED");
+  });
+
+  it("refuses a waiting request that has expired, also exactly at expires_at", () => {
+    expect(decidedPinResetStatus({ ...pending, expiresAt: NOW }, "APPROVE", NOW)).toBeNull();
+    expect(decidedPinResetStatus({ ...pending, expiresAt: at(-1) }, "REJECT", NOW)).toBeNull();
+  });
+
+  it.each(["APPROVED", "REJECTED", "USED", "CANCELLED"] as const)(
+    "refuses a request that is already %s",
+    (status) => {
+      expect(decidedPinResetStatus({ status, expiresAt: at(HOUR) }, "APPROVE", NOW)).toBeNull();
+      expect(decidedPinResetStatus({ status, expiresAt: at(HOUR) }, "REJECT", NOW)).toBeNull();
+    },
+  );
 });

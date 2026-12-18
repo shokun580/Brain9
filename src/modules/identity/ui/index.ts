@@ -12,3 +12,6 @@ export { SignUp } from "./SignUp";
 export { ForgotPin } from "./ForgotPin";
 export { NewPin } from "./NewPin";
 export { NewPinGate } from "./NewPinGate";
+export { PinResetDetail } from "./PinResetDetail";
+export { PinResetList } from "./PinResetList";
+export { PinResetListSkeleton } from "./PinResetListSkeleton";

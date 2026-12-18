@@ -4,6 +4,7 @@ import {
   CalendarDays,
   ChartLine,
   Clock,
+  KeyRound,
   LayoutDashboard,
   ShieldCheck,
   Users,
@@ -37,6 +38,7 @@ export const adminNav: AdminNavSection[] = [
         label: "ผู้ใช้",
         items: [
           { href: "/admin/users", label: "ผู้ใช้งาน", icon: <Users {...icon} /> },
+          { href: "/admin/users/pin-resets", label: "คำขอตั้งรหัสใหม่", icon: <KeyRound {...icon} /> },
           { href: "/admin/privacy", label: "คำขอข้อมูลส่วนบุคคล", icon: <ShieldCheck {...icon} /> },
         ],
       },
