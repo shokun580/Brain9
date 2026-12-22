@@ -1,15 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { clientIpFromForwardedFor } from "./client-ip-rules";
+import { clientIpFromRequestHeaders } from "./client-ip-rules";
 
-describe("clientIpFromForwardedFor", () => {
-  it("returns the first address of the header", () => {
-    expect(clientIpFromForwardedFor("203.0.113.7, 10.0.0.1")).toBe("203.0.113.7");
-    expect(clientIpFromForwardedFor(" 2001:db8::1 ")).toBe("2001:db8::1");
+describe("clientIpFromRequestHeaders", () => {
+  it("returns the first address of x-forwarded-for", () => {
+    expect(
+      clientIpFromRequestHeaders(new Headers({ "x-forwarded-for": "203.0.113.7, 10.0.0.1" })),
+    ).toBe("203.0.113.7");
+    expect(clientIpFromRequestHeaders(new Headers({ "x-forwarded-for": " 2001:db8::1 " }))).toBe(
+      "2001:db8::1",
+    );
   });
 
-  it('returns "unknown" when the header is missing or empty', () => {
-    expect(clientIpFromForwardedFor(null)).toBe("unknown");
-    expect(clientIpFromForwardedFor("")).toBe("unknown");
-    expect(clientIpFromForwardedFor(" , 10.0.0.1")).toBe("unknown");
+  it("falls back to x-real-ip", () => {
+    expect(clientIpFromRequestHeaders(new Headers({ "x-real-ip": "198.51.100.4" }))).toBe(
+      "198.51.100.4",
+    );
+    expect(
+      clientIpFromRequestHeaders(
+        new Headers({ "x-forwarded-for": " , 10.0.0.1", "x-real-ip": "198.51.100.4" }),
+      ),
+    ).toBe("198.51.100.4");
+  });
+
+  it('returns "unknown" when neither header has a value', () => {
+    expect(clientIpFromRequestHeaders(new Headers())).toBe("unknown");
+    expect(clientIpFromRequestHeaders(new Headers({ "x-forwarded-for": "" }))).toBe("unknown");
   });
 });

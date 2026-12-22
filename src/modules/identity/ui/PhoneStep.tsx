@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Button, ElderHeader, PhonePad, Section, StepProgress, TextLink } from "@/shared/ui";
+import { AUTH_MESSAGES, phoneSchema } from "../contracts";
 
 /** Step 1 of sign-in: the phone number on our own pad, so the phone's keyboard never opens. */
 export function PhoneStep({
@@ -36,9 +37,11 @@ export function PhoneStep({
         <Button
           fullWidth
           onClick={() => {
-            // A convenience only: the server checks the number again with Zod.
-            if (phone.length === 10) onNext(phone);
-            else setError("เบอร์โทรศัพท์ต้องมี 10 หลัก กรุณาใส่ให้ครบ");
+            // A convenience only: the server checks the number again with Zod. Checked here so
+            // a bad number is not answered later as a wrong PIN.
+            const parsed = phoneSchema.safeParse(phone);
+            if (parsed.success) onNext(parsed.data);
+            else setError(AUTH_MESSAGES.phoneFormat);
           }}
         >
           ถัดไป

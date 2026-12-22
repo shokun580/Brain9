@@ -9,7 +9,7 @@ export default function Page() {
     <>
       <ElderHeader title="ลืมรหัส" backHref="/login/pin" />
       <Section first>
-        <p className="text-lead text-fg">กรุณาแจ้งเจ้าหน้าที่ศูนย์ เจ้าหน้าที่ช่วยตั้งรหัสใหม่ให้ได้</p>
+        <p className="text-lead text-fg">กรุณาติดต่อเจ้าหน้าที่ศูนย์เพื่อขอตั้งรหัสใหม่</p>
       </Section>
     </>
   );

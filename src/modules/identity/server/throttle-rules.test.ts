@@ -3,6 +3,7 @@ import {
   consumeThrottleState,
   hashThrottleKey,
   nextThrottleState,
+  refundThrottleState,
   THROTTLE_RULES,
   throttleDecision,
   type ThrottleRule,
@@ -240,5 +241,26 @@ describe("consumeThrottleState", () => {
     );
     expect(results.filter((result) => result.allowed)).toHaveLength(5);
     expect(results[5]?.retryAfterSeconds).toBe(60 * 60);
+  });
+});
+
+describe("refundThrottleState", () => {
+  it("takes back one hit", () => {
+    const state = { windowStartedAt: T0, count: 3, blockedUntil: null };
+    expect(refundThrottleState(state, FIXED)).toEqual({ ...state, count: 2 });
+  });
+
+  it("lifts the block that this hit set", () => {
+    const state = { windowStartedAt: T0, count: 5, blockedUntil: at(15 * MIN) };
+    expect(refundThrottleState(state, FIXED)).toEqual({
+      windowStartedAt: T0,
+      count: 4,
+      blockedUntil: null,
+    });
+  });
+
+  it("leaves an empty counter as it is", () => {
+    const state = { windowStartedAt: T0, count: 0, blockedUntil: null };
+    expect(refundThrottleState(state, FIXED)).toBe(state);
   });
 });

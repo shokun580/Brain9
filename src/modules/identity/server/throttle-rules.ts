@@ -155,3 +155,14 @@ export function consumeThrottleState(
     state: next.state,
   };
 }
+
+/**
+ * Takes back one hit of a request that was allowed and turned out not to count (a
+ * successful sign-in on a counter of failures). If that hit was the one that blocked the
+ * key, the block is lifted with it. Only for a request `consumeThrottleState` allowed.
+ */
+export function refundThrottleState(state: ThrottleState, rule: ThrottleRule): ThrottleState {
+  if (state.count === 0) return state;
+  const count = state.count - 1;
+  return { ...state, count, blockedUntil: count < rule.limit ? null : state.blockedUntil };
+}

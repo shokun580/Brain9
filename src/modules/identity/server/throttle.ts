@@ -7,6 +7,7 @@ import {
   consumeThrottleState,
   hashThrottleKey,
   nextThrottleState,
+  refundThrottleState,
   THROTTLE_RULES,
   throttleDecision,
   type ThrottleConsumption,
@@ -123,6 +124,15 @@ export async function consumeThrottle(
     blockedNow: result.blockedNow,
     blockedUntil: result.state.blockedUntil,
   };
+}
+
+/**
+ * Takes back the hit of an allowed request that turned out not to count, e.g. a successful
+ * sign-in on `LOGIN_IP`, which limits failed attempts. Never call it for a refused request.
+ */
+export async function refundThrottleHit(scope: AuthThrottleScope, key: string): Promise<void> {
+  const rule = THROTTLE_RULES[scope];
+  await hitLocked(scope, key, (current) => ({ state: refundThrottleState(current, rule) }));
 }
 
 /**

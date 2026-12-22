@@ -5,6 +5,7 @@ import {
   signInOutcome,
   STAFF_DOOR,
   type SignInAccount,
+  type SignInCount,
 } from "./sign-in-rules";
 
 const elder: SignInAccount = {
@@ -19,42 +20,35 @@ const admin: SignInAccount = {
   credentialType: "PASSWORD",
   hasCredential: true,
 };
+const counted: SignInCount = { identifierBlockedNow: false, addressBlockedNow: false };
+const wrong = { kind: "WRONG_CREDENTIAL", tooManyNow: false, lockAccount: false } as const;
 
 describe("signInOutcome — elderly door (#21)", () => {
   const door = ELDERLY_DOOR;
 
-  it("is BLOCKED before anything else, even with the right PIN", () => {
-    expect(signInOutcome({ blocked: true, door, account: elder, credentialMatches: true })).toBe(
-      "BLOCKED",
-    );
-    expect(signInOutcome({ blocked: true, door, account: null, credentialMatches: false })).toBe(
-      "BLOCKED",
-    );
-  });
-
   it("is WRONG_CREDENTIAL for an unknown number", () => {
-    expect(signInOutcome({ blocked: false, door, account: null, credentialMatches: false })).toBe(
-      "WRONG_CREDENTIAL",
-    );
+    expect(
+      signInOutcome({ count: counted, door, account: null, credentialMatches: false }),
+    ).toEqual(wrong);
   });
 
   it("is WRONG_CREDENTIAL for a wrong PIN on a real account", () => {
-    expect(signInOutcome({ blocked: false, door, account: elder, credentialMatches: false })).toBe(
-      "WRONG_CREDENTIAL",
-    );
+    expect(
+      signInOutcome({ count: counted, door, account: elder, credentialMatches: false }),
+    ).toEqual(wrong);
   });
 
   it("is WRONG_CREDENTIAL for an admin's number, even if the check matched", () => {
-    expect(signInOutcome({ blocked: false, door, account: admin, credentialMatches: true })).toBe(
-      "WRONG_CREDENTIAL",
-    );
+    expect(
+      signInOutcome({ count: counted, door, account: admin, credentialMatches: true }),
+    ).toEqual(wrong);
   });
 
   it("is WRONG_CREDENTIAL for an account without a credential (anonymised)", () => {
     const anonymised = { ...elder, hasCredential: false, status: "ANONYMIZED" as const };
     expect(
-      signInOutcome({ blocked: false, door, account: anonymised, credentialMatches: true }),
-    ).toBe("WRONG_CREDENTIAL");
+      signInOutcome({ count: counted, door, account: anonymised, credentialMatches: true }),
+    ).toEqual(wrong);
   });
 
   it.each(["SUSPENDED", "PENDING_DELETION"] as const)(
@@ -62,30 +56,67 @@ describe("signInOutcome — elderly door (#21)", () => {
     (status) => {
       expect(
         signInOutcome({
-          blocked: false,
+          count: counted,
           door,
           account: { ...elder, status },
           credentialMatches: true,
         }),
-      ).toBe("NOT_ACTIVE");
+      ).toEqual({ kind: "NOT_ACTIVE" });
     },
   );
 
   it("never names a suspended account after a wrong PIN", () => {
     expect(
       signInOutcome({
-        blocked: false,
+        count: counted,
         door,
         account: { ...elder, status: "SUSPENDED" },
         credentialMatches: false,
       }),
-    ).toBe("WRONG_CREDENTIAL");
+    ).toEqual(wrong);
   });
 
   it("is SUCCESS for the right PIN on an active account", () => {
-    expect(signInOutcome({ blocked: false, door, account: elder, credentialMatches: true })).toBe(
-      "SUCCESS",
-    );
+    expect(
+      signInOutcome({ count: counted, door, account: elder, credentialMatches: true }),
+    ).toEqual({ kind: "SUCCESS" });
+  });
+});
+
+describe("signInOutcome — the attempt that blocked a counter", () => {
+  const door = ELDERLY_DOOR;
+
+  it("locks the account and says 'wait' when a wrong PIN blocked the number", () => {
+    const count = { identifierBlockedNow: true, addressBlockedNow: false };
+    expect(signInOutcome({ count, door, account: elder, credentialMatches: false })).toEqual({
+      kind: "WRONG_CREDENTIAL",
+      tooManyNow: true,
+      lockAccount: true,
+    });
+  });
+
+  it("says 'wait' but locks no account when the wrong PIN blocked only the address", () => {
+    const count = { identifierBlockedNow: false, addressBlockedNow: true };
+    expect(signInOutcome({ count, door, account: elder, credentialMatches: false })).toEqual({
+      kind: "WRONG_CREDENTIAL",
+      tooManyNow: true,
+      lockAccount: false,
+    });
+  });
+
+  it("answers an unknown number that became blocked exactly like a real one", () => {
+    const count = { identifierBlockedNow: true, addressBlockedNow: false };
+    expect(signInOutcome({ count, door, account: null, credentialMatches: false })).toMatchObject({
+      kind: "WRONG_CREDENTIAL",
+      tooManyNow: true,
+    });
+  });
+
+  it("lets the right PIN through on the attempt that blocked the number", () => {
+    const count = { identifierBlockedNow: true, addressBlockedNow: true };
+    expect(signInOutcome({ count, door, account: elder, credentialMatches: true })).toEqual({
+      kind: "SUCCESS",
+    });
   });
 });
 
