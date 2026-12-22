@@ -1,0 +1,16 @@
+import { ElderHeader, Section } from "@/shared/ui";
+
+export const metadata = { title: "ลืมรหัส" };
+
+// OWNER: identity. Stand-in until the online reset lands.
+// TODO(identity): replace with the request screen of issue #25.
+export default function Page() {
+  return (
+    <>
+      <ElderHeader title="ลืมรหัส" backHref="/login/pin" />
+      <Section first>
+        <p className="text-lead text-fg">กรุณาติดต่อเจ้าหน้าที่ศูนย์เพื่อขอตั้งรหัสใหม่</p>
+      </Section>
+    </>
+  );
+}
