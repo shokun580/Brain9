@@ -76,7 +76,7 @@ enum PinResetStatus {
   APPROVED /// Staff called back and allowed a new PIN. Usable for 24 hours.
   REJECTED /// Staff refused after calling back.
   USED /// The new PIN was set.
-  CANCELLED /// Replaced by a newer request of the same account.
+  CANCELLED /// Expired while still PENDING, and closed when the same account asked again.
 }
 
 /// What an `auth_throttles` row counts. Limits per scope: src/modules/identity/server/throttle-rules.ts.
@@ -353,13 +353,15 @@ model AuthThrottle {
 /// number back and allow or refuse it, then the browser that asked sets a new PIN
 /// (docs/decisions.md, 2026-11-26). Only that browser holds the token; the table keeps its
 /// SHA-256. At most one PENDING request per account among live rows: hand-written partial
-/// index `pin_reset_requests_user_pending_key`.
+/// index `pin_reset_requests_user_pending_key`. While one is waiting, asking again creates
+/// nothing (decided 2026-12-18).
 model PinResetRequest {
   id          String         @id @default(uuid(7)) @db.Uuid
   userId      String         @map("user_id") @db.Uuid
   status      PinResetStatus @default(PENDING)
-  /// SHA-256 (hex) of the token in the asking browser's `brain9_pin_reset` cookie.
-  tokenHash   String         @unique @map("token_hash") @db.Char(64)
+  /// SHA-256 (hex) of the token in the asking browser's `brain9_pin_reset` cookie. Not unique:
+  /// a browser keeps its token when it asks again, so every ask answers the same way.
+  tokenHash   String         @map("token_hash") @db.Char(64)
   requestedAt DateTime       @default(now()) @map("requested_at") @db.Timestamptz(3)
   ipAddress   String?        @map("ip_address") @db.VarChar(45)
   userAgent   String?        @map("user_agent") @db.VarChar(500)
@@ -374,6 +376,7 @@ model PinResetRequest {
   user      User  @relation("PinResetSubject", fields: [userId], references: [id], onDelete: Restrict)
   handledBy User? @relation("PinResetHandler", fields: [handledById], references: [id], onDelete: Restrict)
 
+  @@index([tokenHash])
   @@index([status, requestedAt])
   @@index([userId, requestedAt])
   @@map("pin_reset_requests")

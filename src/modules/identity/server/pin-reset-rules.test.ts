@@ -4,6 +4,7 @@ import {
   approvedExpiry,
   PENDING_TTL_MS,
   pendingExpiry,
+  pinResetAskPlan,
   pinResetState,
 } from "./pin-reset-rules";
 
@@ -40,4 +41,23 @@ describe("pinResetState", () => {
       expect(pinResetState({ status, expiresAt: at(HOUR) }, NOW)).toBe(status);
     },
   );
+});
+
+describe("pinResetAskPlan (decided 2026-12-18)", () => {
+  it("creates a request when none is waiting", () => {
+    expect(pinResetAskPlan(null, NOW)).toBe("CREATE");
+  });
+
+  it("keeps a request that still waits for staff and creates nothing", () => {
+    expect(pinResetAskPlan({ status: "PENDING", expiresAt: at(1) }, NOW)).toBe("KEEP_WAITING");
+  });
+
+  it("closes a waiting request that expired, also exactly at expires_at, then creates one", () => {
+    expect(pinResetAskPlan({ status: "PENDING", expiresAt: NOW }, NOW)).toBe(
+      "CLOSE_EXPIRED_THEN_CREATE",
+    );
+    expect(pinResetAskPlan({ status: "PENDING", expiresAt: at(-HOUR) }, NOW)).toBe(
+      "CLOSE_EXPIRED_THEN_CREATE",
+    );
+  });
 });

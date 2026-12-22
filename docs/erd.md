@@ -415,7 +415,7 @@ erDiagram
         uuid id PK
         uuid user_id FK, UK
         PinResetStatus status
-        char(64) token_hash UK
+        char(64) token_hash
         timestamptz requested_at
         varchar(45) ip_address
         varchar(500) user_agent

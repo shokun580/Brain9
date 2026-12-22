@@ -20,7 +20,7 @@ CREATE TABLE "pin_reset_requests" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "pin_reset_requests_token_hash_key" ON "pin_reset_requests"("token_hash");
+CREATE INDEX "pin_reset_requests_token_hash_idx" ON "pin_reset_requests"("token_hash");
 
 -- CreateIndex
 CREATE INDEX "pin_reset_requests_status_requested_at_idx" ON "pin_reset_requests"("status", "requested_at");
@@ -41,7 +41,8 @@ ALTER TABLE "pin_reset_requests" ADD CONSTRAINT "pin_reset_requests_handled_by_i
 -- =====================================================================================
 
 -- ---- identity ----
--- At most one request waiting for staff per account. A new request first cancels the old one.
+-- At most one request waiting for staff per account. A new request while one is waiting creates
+-- nothing (decided 2026-12-18); a waiting request that expired is CANCELLED before a new one.
 CREATE UNIQUE INDEX "pin_reset_requests_user_pending_key"
   ON "pin_reset_requests" ("user_id")
   WHERE "status" = 'PENDING' AND "deleted_at" IS NULL;

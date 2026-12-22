@@ -35,3 +35,19 @@ export function pinResetState(
   if (live && request.expiresAt.getTime() <= now.getTime()) return "EXPIRED";
   return request.status;
 }
+
+/**
+ * What asking for a reset does, given the account's waiting request, if any (decided
+ * 2026-12-18): nothing while a request still waits for staff; once it expired unanswered it
+ * is closed and a new one is made; with none waiting a new one is made. The person's screen
+ * is the same in every case.
+ */
+export type PinResetAskPlan = "KEEP_WAITING" | "CLOSE_EXPIRED_THEN_CREATE" | "CREATE";
+
+export function pinResetAskPlan(
+  waiting: { status: PinResetStatus; expiresAt: Date } | null,
+  now: Date,
+): PinResetAskPlan {
+  if (!waiting) return "CREATE";
+  return pinResetState(waiting, now) === "PENDING" ? "KEEP_WAITING" : "CLOSE_EXPIRED_THEN_CREATE";
+}
