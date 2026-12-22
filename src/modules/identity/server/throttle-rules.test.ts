@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  consumeThrottleState,
   hashThrottleKey,
   nextThrottleState,
   THROTTLE_RULES,
@@ -73,6 +74,15 @@ describe("nextThrottleState", () => {
     expect(result.state.count).toBe(5);
     expect(result.state.blockedUntil).toEqual(at(4 * MIN + 15 * MIN));
     expect(result.retryAfterSeconds).toBe(15 * 60);
+  });
+
+  it("ends a rest-of-window block exactly at the end of the window and starts afresh", () => {
+    const blocked = hitAt(REST, [at(0), at(MIN), at(2 * MIN), at(3 * MIN), at(4 * MIN)]);
+    expect(blocked.state.blockedUntil).toEqual(at(60 * MIN));
+    expect(nextThrottleState(blocked.state, REST, at(60 * MIN - 1)).allowed).toBe(false);
+    const after = nextThrottleState(blocked.state, REST, at(60 * MIN));
+    expect(after.allowed).toBe(true);
+    expect(after.state).toEqual({ windowStartedAt: at(60 * MIN), count: 1, blockedUntil: null });
   });
 
   it("blocks for the rest of the window when the rule says so", () => {
@@ -160,5 +170,75 @@ describe("throttleDecision", () => {
       retryAfterSeconds: 60,
     });
     expect(throttleDecision(state, at(15 * MIN))).toEqual({ allowed: true, retryAfterSeconds: 0 });
+  });
+});
+
+describe("consumeThrottleState", () => {
+  /** Consumes one hit per time, starting from no row; returns every answer. */
+  function consumeAt(rule: ThrottleRule, times: Date[]) {
+    let state: ThrottleState | null = null;
+    return times.map((time) => {
+      const result = consumeThrottleState(state, rule, time);
+      state = result.state;
+      return result;
+    });
+  }
+
+  it("lets the first five attempts go on and refuses the sixth before any work", () => {
+    const results = consumeAt(
+      FIXED,
+      Array.from({ length: 7 }, () => T0),
+    );
+    expect(results.map((result) => result.allowed)).toEqual([
+      true,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+    ]);
+  });
+
+  it("marks only the hit that blocked the key as blockedNow", () => {
+    const results = consumeAt(
+      FIXED,
+      Array.from({ length: 7 }, () => T0),
+    );
+    expect(results.map((result) => result.blockedNow)).toEqual([
+      false,
+      false,
+      false,
+      false,
+      true,
+      false,
+      false,
+    ]);
+    expect(results[4]?.state.blockedUntil).toEqual(at(15 * MIN));
+  });
+
+  it("answers a refused request with the wait, and leaves the block as it was", () => {
+    const results = consumeAt(FIXED, [T0, T0, T0, T0, T0, at(10 * MIN)]);
+    expect(results[5]).toMatchObject({
+      allowed: false,
+      retryAfterSeconds: 5 * 60,
+      blockedNow: false,
+    });
+    expect(results[5]?.state.blockedUntil).toEqual(at(15 * MIN));
+  });
+
+  it("lets a request go on again once the block has ended", () => {
+    const results = consumeAt(FIXED, [T0, T0, T0, T0, T0, at(15 * MIN)]);
+    expect(results[5]).toMatchObject({ allowed: true, retryAfterSeconds: 0, blockedNow: false });
+    expect(results[5]?.state.count).toBe(1);
+  });
+
+  it("uses the limit of each scope: 5 accounts per hour from one address", () => {
+    const results = consumeAt(
+      THROTTLE_RULES.SIGNUP_IP,
+      Array.from({ length: 6 }, () => T0),
+    );
+    expect(results.filter((result) => result.allowed)).toHaveLength(5);
+    expect(results[5]?.retryAfterSeconds).toBe(60 * 60);
   });
 });

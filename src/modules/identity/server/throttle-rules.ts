@@ -122,3 +122,36 @@ export function nextThrottleState(
     retryAfterSeconds: secondsUntil(blockedUntil, now),
   };
 }
+
+/** The answer to a request that counted itself before doing the work it guards. */
+export type ThrottleConsumption = ThrottleDecision & {
+  /** True only for the request whose hit blocked the key: audit or lock once, here. */
+  blockedNow: boolean;
+  /** The state after this hit, to store. */
+  state: ThrottleState;
+};
+
+/**
+ * Counts one hit for a request that is about to do the work the limit guards, and answers
+ * whether it may go on.
+ *
+ * A request may go on when the key was not blocked when it arrived. So with a limit of 5
+ * the first five attempts are all tried — the fifth blocks the key as it is counted — and
+ * the sixth is refused before any work. Counting first is what keeps the limit when
+ * requests arrive together: the row lock in `consumeThrottle` orders them, and only the
+ * first five see an unblocked key.
+ */
+export function consumeThrottleState(
+  state: ThrottleState | null,
+  rule: ThrottleRule,
+  now: Date,
+): ThrottleConsumption {
+  const before = throttleDecision(state, now);
+  const next = nextThrottleState(state, rule, now);
+  return {
+    allowed: before.allowed,
+    retryAfterSeconds: before.retryAfterSeconds,
+    blockedNow: before.allowed && !next.allowed,
+    state: next.state,
+  };
+}

@@ -2,11 +2,14 @@ import "server-only";
 import { db } from "@/shared/lib/db";
 import { notDeleted } from "@/shared/lib/soft-delete";
 import type { AuthThrottleScope } from "@/generated/prisma/enums";
+import type { Prisma } from "@/generated/prisma/client";
 import {
+  consumeThrottleState,
   hashThrottleKey,
   nextThrottleState,
   THROTTLE_RULES,
   throttleDecision,
+  type ThrottleConsumption,
   type ThrottleDecision,
   type ThrottleState,
 } from "./throttle-rules";
@@ -40,21 +43,18 @@ type LockedRow = {
 };
 
 /**
- * Counts one hit for the key and says whether it is now blocked.
- *
- * Safe under concurrency, in one transaction: the row is created if missing with
- * ON CONFLICT DO NOTHING (the partial unique index makes a duplicate impossible), then
- * locked with SELECT … FOR UPDATE, so simultaneous hits for one key run one after the
- * other and none is lost.
+ * In one transaction: creates the row if missing with ON CONFLICT DO NOTHING (the partial
+ * unique index makes a duplicate impossible), locks it with SELECT … FOR UPDATE, applies
+ * `apply` to the current state and stores the result. Simultaneous hits for one key
+ * therefore run one after the other and none is lost.
  */
-export async function recordThrottleHit(
+async function hitLocked<T extends { state: ThrottleState }>(
   scope: AuthThrottleScope,
   key: string,
-): Promise<ThrottleDecision> {
+  apply: (current: ThrottleState, now: Date) => T,
+): Promise<T> {
   const keyHash = hashThrottleKey(key);
-  const rule = THROTTLE_RULES[scope];
-
-  return db.$transaction(async (tx) => {
+  return db.$transaction(async (tx: Prisma.TransactionClient) => {
     await tx.authThrottle.createMany({
       data: [{ scope, keyHash, windowStartedAt: new Date(), count: 0 }],
       skipDuplicates: true,
@@ -70,25 +70,59 @@ export async function recordThrottleHit(
     if (!row) throw new Error("identity: throttle row missing after insert");
 
     // Read the clock after the lock, so hits are counted in the order they are applied.
-    const now = new Date();
     const current: ThrottleState = {
       windowStartedAt: row.window_started_at,
       count: row.count,
       blockedUntil: row.blocked_until,
     };
-    const next = nextThrottleState(current, rule, now);
-    if (next.state !== current) {
+    const result = apply(current, new Date());
+    if (result.state !== current) {
       await tx.authThrottle.update({
         where: { id: row.id },
         data: {
-          windowStartedAt: next.state.windowStartedAt,
-          count: next.state.count,
-          blockedUntil: next.state.blockedUntil,
+          windowStartedAt: result.state.windowStartedAt,
+          count: result.state.count,
+          blockedUntil: result.state.blockedUntil,
         },
       });
     }
-    return { allowed: next.allowed, retryAfterSeconds: next.retryAfterSeconds };
+    return result;
   });
+}
+
+/**
+ * Counts one hit for the key and says whether it is now blocked. For counting after the
+ * work; to guard the work itself, use `consumeThrottle`.
+ */
+export async function recordThrottleHit(
+  scope: AuthThrottleScope,
+  key: string,
+): Promise<ThrottleDecision> {
+  const rule = THROTTLE_RULES[scope];
+  const next = await hitLocked(scope, key, (current, now) => nextThrottleState(current, rule, now));
+  return { allowed: next.allowed, retryAfterSeconds: next.retryAfterSeconds };
+}
+
+/**
+ * Records one hit and answers whether this request may go on. Call it **before** the work it
+ * guards (bcrypt, a lookup, creating rows): counting first keeps the limit even when
+ * requests arrive at the same time. `blockedNow` is true only for the request whose hit
+ * blocked the key, so a lockout is recorded once.
+ */
+export async function consumeThrottle(
+  scope: AuthThrottleScope,
+  key: string,
+): Promise<Omit<ThrottleConsumption, "state"> & { blockedUntil: Date | null }> {
+  const rule = THROTTLE_RULES[scope];
+  const result = await hitLocked(scope, key, (current, now) =>
+    consumeThrottleState(current, rule, now),
+  );
+  return {
+    allowed: result.allowed,
+    retryAfterSeconds: result.retryAfterSeconds,
+    blockedNow: result.blockedNow,
+    blockedUntil: result.state.blockedUntil,
+  };
 }
 
 /**
