@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ElderHeader, Section, StepProgress } from "@/shared/ui";
 import type { PublishedPolicy } from "../contracts";
@@ -25,6 +26,8 @@ export function SignUpFlow({
   const [phone, setPhone] = useState("");
   const [pin, setPin] = useState("");
   const [name, setName] = useState({ firstName: "", lastName: "" });
+  const [policyNotice, setPolicyNotice] = useState<string>();
+  const router = useRouter();
 
   if (step === "phone") {
     return (
@@ -73,11 +76,19 @@ export function SignUpFlow({
     );
   }
   return (
+    // Keyed by the versions shown: when the policies are reloaded the step starts again
+    // with every box unticked, so consent is always given to the text on the screen.
     <SignUpConsentStep
+      key={`${privacy.id}:${terms.id}`}
       privacy={privacy}
       terms={terms}
       account={{ phone, pin, ...name }}
+      notice={policyNotice}
       onBack={() => setStep("name")}
+      onPolicyChanged={(message) => {
+        setPolicyNotice(message);
+        router.refresh(); // the server sends the versions in force as new props
+      }}
     />
   );
 }

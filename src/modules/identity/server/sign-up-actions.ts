@@ -14,14 +14,14 @@ import { hashCredential } from "./credentials";
 import { signUpPolicies } from "./policy-queries";
 import { clientIpFromHeaders, userAgentFromHeaders } from "./request-info";
 import { createSession } from "./session";
-import { checkThrottle, recordThrottleHit } from "./throttle";
+import { consumeThrottle } from "./throttle";
 
 const PURPOSES: ConsentPurpose[] = ["TERMS_OF_USE", "PERSONAL_DATA", "COGNITIVE_DATA"];
 
 /**
  * After step 1 of /signup: is this number free? (issue #24)
  *
- * Validate → rate limit (`SIGNUP_CHECK_IP`, one hit per check) → database. Without SMS a
+ * Validate → rate limit (`consumeThrottle("SIGNUP_CHECK_IP")`, one hit per check) → database. Without SMS a
  * taken number cannot be hidden at sign-up (decided 2026-11-26), so this check is limited
  * instead.
  */
@@ -30,11 +30,10 @@ export async function checkPhoneAvailableAction(input: unknown): Promise<ActionR
   if (!parsed.success) return failFromZod(parsed.error, AUTH_MESSAGES.phoneFormat);
   const phone = parsed.data;
 
-  const ip = await clientIp();
-  if (!(await checkThrottle("SIGNUP_CHECK_IP", ip)).allowed) {
+  // Counted before the lookup, so simultaneous checks cannot pass the limit together.
+  if (!(await consumeThrottle("SIGNUP_CHECK_IP", await clientIp())).allowed) {
     return fail("FORBIDDEN", AUTH_MESSAGES.tooManyAttempts);
   }
-  await recordThrottleHit("SIGNUP_CHECK_IP", ip);
 
   const taken = await db.user.findFirst({ where: { phone, ...notDeleted }, select: { id: true } });
   return taken ? fail("CONFLICT", AUTH_MESSAGES.phoneTaken) : ok();
@@ -45,16 +44,17 @@ export async function checkPhoneAvailableAction(input: unknown): Promise<ActionR
  * consents against the exact policy versions that were shown, signs the person in and
  * redirects to /home.
  *
- * Validate → rate limit (`SIGNUP_IP`: at most five accounts per address per hour) →
- * database. The PIN, its hash and the phone number are never logged or returned.
+ * Validate → rate limit (`consumeThrottle("SIGNUP_IP")`: at most five attempts per address per
+ * hour) → database. The PIN, its hash and the phone number are never logged or returned.
  */
 export async function signUpAction(input: unknown): Promise<ActionResult> {
   const parsed = signUpSchema.safeParse(input);
   if (!parsed.success) return failFromZod(parsed.error, AUTH_MESSAGES.signUpInvalid);
   const data = parsed.data;
 
-  const ip = await clientIp();
-  if (!(await checkThrottle("SIGNUP_IP", ip)).allowed) {
+  // Every attempt that goes on to the database counts, not only the ones that create an
+  // account, and it is counted first so simultaneous attempts cannot pass the limit together.
+  if (!(await consumeThrottle("SIGNUP_IP", await clientIp())).allowed) {
     return fail("FORBIDDEN", AUTH_MESSAGES.tooManySignUps);
   }
 
@@ -68,6 +68,14 @@ export async function signUpAction(input: unknown): Promise<ActionResult> {
     PRIVACY_NOTICE: data.privacyPolicyId,
     TERMS_OF_USE: data.termsPolicyId,
   } as const;
+
+  // A taken number is answered before bcrypt; the check inside the transaction and the
+  // unique index still catch a number taken in the meantime.
+  const taken = await db.user.findFirst({
+    where: { phone: data.phone, ...notDeleted },
+    select: { id: true },
+  });
+  if (taken) return fail("CONFLICT", AUTH_MESSAGES.phoneTaken);
 
   const requestHeaders = await headers();
   const ipAddress = clientIpFromHeaders(requestHeaders);
@@ -118,7 +126,6 @@ export async function signUpAction(input: unknown): Promise<ActionResult> {
     throw error;
   }
 
-  await recordThrottleHit("SIGNUP_IP", ip);
   await recordAudit({
     actorId: userId,
     action: "user.signup",
