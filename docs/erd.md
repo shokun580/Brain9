@@ -6,8 +6,8 @@ Every table, column and foreign key of the database, generated from
 `prisma/schema/*.prisma` and `prisma/migrations/`. What each table is for, and the rules
 the diagrams cannot show, are in [`database.md`](database.md).
 
-- 24 tables, 348 columns, 62 foreign keys.
-- 20 tables carry `deleted_at`. The 4 append-only ledgers do not:
+- 25 tables, 357 columns, 62 foreign keys.
+- 21 tables carry `deleted_at`. The 4 append-only ledgers do not:
   `item_results`, `item_attempts`, `user_consents`, `audit_logs`.
 
 ## How to read the diagrams
@@ -24,7 +24,7 @@ the diagrams cannot show, are in [`database.md`](database.md).
 
 ## Overview
 
-All 24 tables with their key columns only, and the 46 foreign keys that give the
+All 25 tables with their key columns only, and the 46 foreign keys that give the
 database its structure.
 
 ```mermaid
@@ -162,6 +162,9 @@ erDiagram
         uuid target_user_id FK
         uuid device_id FK
     }
+    auth_throttles {
+        uuid id PK
+    }
     training_sessions ||--o| session_summaries : "session_id"
     users ||--o{ session_summaries : "user_id"
     courses ||--o{ session_summaries : "course_id"
@@ -235,7 +238,7 @@ of each lane below:
 
 Users, login, PDPA consent, data-subject requests, the audit trail, centers and center devices. Schema: `identity.prisma`, `centers.prisma`.
 
-Every column of the lane's 9 tables and their 20 foreign keys. A table of another
+Every column of the lane's 10 tables and their 20 foreign keys. A table of another
 lane appears with its `id` only.
 
 ```mermaid
@@ -292,6 +295,7 @@ erDiagram
     users {
         uuid id PK
         varchar(20) phone UK
+        varchar(30) username UK
         varchar(100) first_name
         varchar(100) last_name
         UserRole role
@@ -389,6 +393,16 @@ erDiagram
         uuid device_id FK
         varchar(45) ip_address
         timestamptz created_at
+    }
+    auth_throttles {
+        uuid id PK
+        AuthThrottleScope scope
+        char(64) key_hash
+        timestamptz window_started_at
+        int count
+        timestamptz blocked_until
+        timestamptz updated_at
+        timestamptz deleted_at
     }
     bookings {
         uuid id PK
@@ -809,6 +823,8 @@ schema:
 - `bookings` (`user_id`, `slot_date`) where `status IN ('BOOKED', 'CHECKED_IN', 'COMPLETED') AND deleted_at IS NULL`
 - `performance_level_criteria` (`level`, `difficulty_level`, `effective_from`) where `deleted_at IS NULL`
 - `user_performance_levels` (`user_id`, `difficulty_level`) where `is_current AND deleted_at IS NULL`
+- `auth_throttles` (`scope`, `key_hash`) where `deleted_at IS NULL`
+- `users` (`username`) where `deleted_at IS NULL AND username IS NOT NULL`
 
 Plain unique indexes over several columns:
 

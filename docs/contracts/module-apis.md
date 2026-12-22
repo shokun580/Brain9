@@ -16,6 +16,7 @@ All Server Actions return `ActionResult<T>` from `@/shared/lib/action-result`.
 | `CurrentUser` type                               | ✅            | `{ id, role, firstName, lastName, context, centerId, deviceId }`     |
 | `hasActiveConsent(userId, purpose)`              | planned       | analytics skips users who withdrew `COGNITIVE_DATA`                  |
 | `getUserDisplay(userIds)`                        | planned       | Names for admin lists in other modules (audited)                     |
+| `signOutAction()`                                | ✅            | Ends the session; staff go to `/admin/login`, others to `/login`     |
 | `getDisplayPrefs()`                              | planned (#50) | The signed-in person's own text size and contrast; `null` signed out |
 | `saveDisplayPrefsAction(prefs)`                  | planned (#50) | Saves the signed-in person's own text size and contrast              |
 
