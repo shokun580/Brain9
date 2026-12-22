@@ -21,18 +21,19 @@ const NO_LONGER_WAITING = "คำขอนี้ไม่ได้รอกา�
  * session of the account and gives the asking browser 24 hours to set a new PIN.
  */
 async function decide(requestId: unknown, decision: PinResetDecision): Promise<ActionResult> {
+  // Not signed in, not an ADMIN, or an id that cannot exist: one answer for all three, like
+  // a request that is no longer waiting, so the action reveals nothing about requests.
   const admin = await getCurrentUser();
-  if (!admin) return fail("UNAUTHENTICATED", "กรุณาเข้าสู่ระบบก่อน");
-  if (admin.role !== "ADMIN") return fail("FORBIDDEN", "เฉพาะผู้ดูแลเท่านั้นที่จัดการคำขอนี้ได้");
-
   const parsed = requestIdSchema.safeParse(requestId);
-  // An id that cannot exist answers like one that is no longer waiting.
-  if (!parsed.success) return fail("NOT_FOUND", NO_LONGER_WAITING);
+  if (!admin || admin.role !== "ADMIN" || !parsed.success) {
+    return fail("NOT_FOUND", NO_LONGER_WAITING);
+  }
 
   const now = new Date();
   const decided = await db.$transaction(async (tx) => {
+    // Only for a live, ACTIVE account, like the list and the detail page.
     const request = await tx.pinResetRequest.findFirst({
-      where: { id: parsed.data, ...notDeleted },
+      where: { id: parsed.data, ...notDeleted, user: { ...notDeleted, status: "ACTIVE" } },
       select: { id: true, userId: true, status: true, expiresAt: true },
     });
     const next = request ? decidedPinResetStatus(request, decision, now) : null;

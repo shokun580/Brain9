@@ -9,6 +9,8 @@ const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 export type PinResetRow = {
   id: string;
   requestedAt: Date;
+  /** The browser's user agent when it asked: staff ask the person which device they used. */
+  userAgent: string | null;
   person: {
     firstName: string;
     lastName: string;
@@ -35,6 +37,7 @@ const personSelect = {
 type RequestWithUser = {
   id: string;
   requestedAt: Date;
+  userAgent: string | null;
   user: {
     id: string;
     firstName: string;
@@ -65,6 +68,7 @@ function toRow(request: RequestWithUser, counts: Map<string, number>): PinResetR
   return {
     id: request.id,
     requestedAt: request.requestedAt,
+    userAgent: request.userAgent,
     person: {
       firstName: user.firstName,
       lastName: user.lastName,
@@ -85,9 +89,14 @@ function toRow(request: RequestWithUser, counts: Map<string, number>): PinResetR
 export async function listPendingPinResets(adminId: string): Promise<PinResetRow[]> {
   const now = new Date();
   const requests = await db.pinResetRequest.findMany({
-    where: { status: "PENDING", expiresAt: { gt: now }, ...notDeleted, user: notDeleted },
+    where: {
+      status: "PENDING",
+      expiresAt: { gt: now },
+      ...notDeleted,
+      user: { ...notDeleted, status: "ACTIVE" },
+    },
     orderBy: { requestedAt: "asc" },
-    select: { id: true, requestedAt: true, user: { select: personSelect } },
+    select: { id: true, requestedAt: true, userAgent: true, user: { select: personSelect } },
   });
   const counts = await recentCounts(
     requests.map((request) => request.user.id),
@@ -117,9 +126,9 @@ export async function getPendingPinReset(
       status: "PENDING",
       expiresAt: { gt: now },
       ...notDeleted,
-      user: notDeleted,
+      user: { ...notDeleted, status: "ACTIVE" },
     },
-    select: { id: true, requestedAt: true, user: { select: personSelect } },
+    select: { id: true, requestedAt: true, userAgent: true, user: { select: personSelect } },
   });
   if (!request) return null;
   const counts = await recentCounts([request.user.id], now);

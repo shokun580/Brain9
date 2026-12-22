@@ -2,7 +2,11 @@
 export const pinResetColumns: { label: string; numeric?: boolean }[] = [
   { label: "ผู้ขอ" },
   { label: "เบอร์ที่ต้องโทรกลับ" },
-  { label: "ข้อมูลสำหรับยืนยัน" },
+  { label: "วันเกิด" },
+  { label: "ศูนย์ประจำ" },
   { label: "ขอเมื่อ" },
+  { label: "อุปกรณ์ที่ใช้ขอ" },
+  { label: "คำขอใน 7 วัน", numeric: true },
+  { label: "สร้างบัญชีเมื่อ" },
   { label: "" },
 ];

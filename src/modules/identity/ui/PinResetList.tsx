@@ -1,7 +1,13 @@
 import { EmptyState, RowActions, TableCard, Table, TBody, Td, Th, THead, Tr } from "@/shared/ui";
 import { requireAdmin } from "../server/current-user";
 import { listPendingPinResets } from "../server/pin-reset-queries";
-import { formatBirthDate, formatDateTime, formatDay, formatPhone } from "./admin-format";
+import {
+  describeDevice,
+  formatBirthDate,
+  formatDateTime,
+  formatDay,
+  formatPhone,
+} from "./admin-format";
 import { pinResetColumns } from "./pin-reset-columns";
 
 const NOT_FILLED = "ยังไม่ได้กรอก";
@@ -31,29 +37,20 @@ export async function PinResetList() {
           </Tr>
         </THead>
         <TBody>
-          {requests.map(({ id, requestedAt, person, recentRequests }) => {
+          {requests.map(({ id, requestedAt, userAgent, person, recentRequests }) => {
             const name = `${person.firstName} ${person.lastName}`;
             return (
               <Tr key={id}>
-                <Td primary>
-                  {name}
-                  <span className="mt-0.5 block text-small font-normal text-fg-muted">
-                    สร้างบัญชี {formatDay(person.accountCreatedAt)}
-                  </span>
-                </Td>
+                <Td primary>{name}</Td>
                 <Td>{person.phone ? formatPhone(person.phone) : NOT_FILLED}</Td>
-                <Td>
-                  วันเกิด: {person.birthDate ? formatBirthDate(person.birthDate) : NOT_FILLED}
-                  <span className="mt-0.5 block text-small text-fg-muted">
-                    ศูนย์ประจำ: {person.homeCenter ?? NOT_FILLED}
-                  </span>
+                <Td muted={!person.birthDate}>
+                  {person.birthDate ? formatBirthDate(person.birthDate) : NOT_FILLED}
                 </Td>
-                <Td>
-                  {formatDateTime(requestedAt)}
-                  <span className="mt-0.5 block text-small text-fg-muted">
-                    ขอ {recentRequests} ครั้งใน 7 วัน
-                  </span>
-                </Td>
+                <Td muted={!person.homeCenter}>{person.homeCenter ?? NOT_FILLED}</Td>
+                <Td>{formatDateTime(requestedAt)}</Td>
+                <Td>{describeDevice(userAgent)}</Td>
+                <Td numeric>{recentRequests}</Td>
+                <Td>{formatDay(person.accountCreatedAt)}</Td>
                 <Td>
                   <RowActions
                     primary={{ label: "ตัดสินใจ", href: `/admin/users/pin-resets/${id}` }}

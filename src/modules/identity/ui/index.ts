@@ -15,3 +15,4 @@ export { NewPinGate } from "./NewPinGate";
 export { PinResetDetail } from "./PinResetDetail";
 export { PinResetList } from "./PinResetList";
 export { PinResetListSkeleton } from "./PinResetListSkeleton";
+export { PIN_RESET_CALL_SCRIPT } from "./pin-reset-call-script";

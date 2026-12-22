@@ -35,3 +35,36 @@ export function formatPhone(phone: string): string {
   if (!/^\d{10}$/.test(phone)) return phone;
   return [phone.slice(0, 3), phone.slice(3, 6), phone.slice(6)].join(NO_BREAK_HYPHEN);
 }
+
+const OPERATING_SYSTEMS: [RegExp, string][] = [
+  [/iPad/, "iPad"],
+  [/iPhone|iPod/, "iPhone"],
+  [/Android/, "Android"],
+  [/CrOS/, "Chromebook"],
+  [/Windows/, "Windows"],
+  [/Macintosh|Mac OS X/, "Mac"],
+  [/Linux/, "Linux"],
+];
+
+// Order matters: in-app browsers and Edge also say "Chrome" and "Safari".
+const BROWSERS: [RegExp, string][] = [
+  [/\bLine\//, "แอป LINE"],
+  [/FBAN|FBAV/, "แอป Facebook"],
+  [/SamsungBrowser/, "Samsung Internet"],
+  [/Edg(e|A|iOS)?\//, "Edge"],
+  [/Firefox|FxiOS/, "Firefox"],
+  [/Chrome|CriOS/, "Chrome"],
+  [/Safari/, "Safari"],
+];
+
+/**
+ * The device a request came from, in words staff can repeat on the phone ("Chrome บน
+ * Android"), from the user agent the browser sent. Only a hint: a browser can send anything.
+ */
+export function describeDevice(userAgent: string | null): string {
+  if (!userAgent) return "ไม่ทราบ";
+  const os = OPERATING_SYSTEMS.find(([pattern]) => pattern.test(userAgent))?.[1];
+  const browser = BROWSERS.find(([pattern]) => pattern.test(userAgent))?.[1];
+  if (browser && os) return `${browser} บน ${os}`;
+  return browser ?? os ?? "ไม่ทราบ";
+}
