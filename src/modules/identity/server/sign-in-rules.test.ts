@@ -133,6 +133,16 @@ describe("doorAccepts", () => {
     expect(doorAccepts(STAFF_DOOR, { ...admin, role: "USER" })).toBe(false);
     expect(doorAccepts(STAFF_DOOR, { ...elder, role: "ADMIN" })).toBe(false);
   });
+
+  it("the staff door refuses an ADMIN whose credential is a PIN", () => {
+    expect(doorAccepts(STAFF_DOOR, { ...admin, credentialType: "PIN" })).toBe(false);
+  });
+
+  it("no door accepts an ADMIN with no credential", () => {
+    const noCredential = { ...admin, hasCredential: false };
+    expect(doorAccepts(STAFF_DOOR, noCredential)).toBe(false);
+    expect(doorAccepts(ELDERLY_DOOR, noCredential)).toBe(false);
+  });
 });
 
 describe("signInOutcome — staff door (#22)", () => {

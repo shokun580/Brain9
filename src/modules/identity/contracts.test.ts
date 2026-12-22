@@ -79,6 +79,15 @@ describe("passwordSignInSchema", () => {
     ).toBe(true);
   });
 
+  it("counts bytes, not characters: 25 Thai characters are 75 bytes", () => {
+    expect(
+      passwordSignInSchema.safeParse({ username: "admin", password: "ก".repeat(24) }).success,
+    ).toBe(true);
+    expect(
+      passwordSignInSchema.safeParse({ username: "admin", password: "ก".repeat(25) }).success,
+    ).toBe(false);
+  });
+
   it("refuses an empty or over-long password", () => {
     expect(passwordSignInSchema.safeParse({ username: "admin", password: "" }).success).toBe(false);
     expect(

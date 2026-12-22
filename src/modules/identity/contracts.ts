@@ -37,7 +37,7 @@ export const AUTH_MESSAGES = {
   wrongPassword: "ชื่อผู้ใช้หรือรหัสผ่านไม่ถูกต้อง กรุณาลองอีกครั้ง",
   staffAccountNotActive: "บัญชีนี้ยังใช้งานไม่ได้ กรุณาติดต่อผู้ดูแลระบบ",
   usernameFormat: "ชื่อผู้ใช้ต้องมี 3 ถึง 30 ตัว ขึ้นต้นด้วยตัวอักษรภาษาอังกฤษ และใช้ได้เฉพาะ a-z 0-9 . - _",
-  passwordFormat: "กรุณาใส่รหัสผ่าน ไม่เกิน 72 ตัวอักษร",
+  passwordFormat: "กรุณาใส่รหัสผ่านให้ถูกต้อง",
 } as const;
 
 /** A Thai mobile or landline number as `PhonePad` sends it: 10 digits starting with 0. */
@@ -66,13 +66,16 @@ export const usernameSchema = z
 
 /**
  * Input of `signInWithPasswordAction`. The 12-character minimum applies where a password is
- * set, not here; 72 is bcrypt's limit.
+ * set, not here; 72 bytes is bcrypt's limit.
  */
 export const passwordSignInSchema = z.object({
   username: usernameSchema,
   password: z
     .string({ error: AUTH_MESSAGES.passwordFormat })
     .min(1, { error: AUTH_MESSAGES.passwordFormat })
-    .max(72, { error: AUTH_MESSAGES.passwordFormat }),
+    // bcrypt reads at most 72 bytes; a Thai character takes 3 in UTF-8.
+    .refine((password) => new TextEncoder().encode(password).length <= 72, {
+      error: AUTH_MESSAGES.passwordFormat,
+    }),
 });
 export type PasswordSignInInput = z.infer<typeof passwordSignInSchema>;
