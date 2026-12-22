@@ -76,7 +76,7 @@ enum PinResetStatus {
   APPROVED /// Staff called back and allowed a new PIN. Usable for 24 hours.
   REJECTED /// Staff refused after calling back.
   USED /// The new PIN was set.
-  CANCELLED /// Expired while still PENDING, and closed when the same account asked again.
+  CANCELLED /// Closed when the same account asked again: it had expired while PENDING, or was APPROVED and not used.
 }
 
 /// What an `auth_throttles` row counts. Limits per scope: src/modules/identity/server/throttle-rules.ts.

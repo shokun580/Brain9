@@ -86,6 +86,13 @@ export async function requestPinResetAction(input: unknown): Promise<ActionResul
             select: { id: true },
           });
         }
+        // Asking again starts over: an approval not used yet no longer counts. The browser
+        // keeps its token, so without this an older approval would still open
+        // /login/new-pin after staff refused the new request.
+        const superseded = await tx.pinResetRequest.updateMany({
+          where: { userId: user.id, status: "APPROVED", ...notDeleted },
+          data: { status: "CANCELLED" },
+        });
         const created = await tx.pinResetRequest.create({
           data: {
             userId: user.id,
@@ -97,7 +104,11 @@ export async function requestPinResetAction(input: unknown): Promise<ActionResul
           },
           select: { id: true },
         });
-        return { createdId: created.id, cancelledId: waiting?.id ?? null };
+        return {
+          createdId: created.id,
+          cancelledId: waiting?.id ?? null,
+          supersededApprovals: superseded.count,
+        };
       });
       if (outcome) {
         // Audited after the response, so a registered number answers about as fast as any.
@@ -110,6 +121,15 @@ export async function requestPinResetAction(input: unknown): Promise<ActionResul
               entityId: outcome.cancelledId,
               targetUserId: user.id,
               metadata: { reason: "expired" },
+            });
+          }
+          if (outcome.supersededApprovals > 0) {
+            await recordAudit({
+              actorId: null,
+              action: "auth.pin_reset.cancel",
+              entityType: "pin_reset_request",
+              targetUserId: user.id,
+              metadata: { reason: "asked_again", count: outcome.supersededApprovals },
             });
           }
           await recordAudit({
