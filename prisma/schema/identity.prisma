@@ -70,6 +70,25 @@ enum DataRequestStatus {
   CANCELLED
 }
 
+/// Where a forgotten-PIN request stands (issue #25, #26).
+enum PinResetStatus {
+  PENDING /// Asked on /login/forgot; staff have not called back yet. Expires after 7 days.
+  APPROVED /// Staff called back and allowed a new PIN. Usable for 24 hours.
+  REJECTED /// Staff refused after calling back.
+  USED /// The new PIN was set.
+  CANCELLED /// Closed when the same account asked again: it had expired while PENDING, or was APPROVED and not used.
+}
+
+/// What an `auth_throttles` row counts. Limits per scope: src/modules/identity/server/throttle-rules.ts.
+enum AuthThrottleScope {
+  LOGIN_PHONE /// Failed elderly sign-ins for one phone number.
+  LOGIN_USERNAME /// Failed staff sign-ins for one username.
+  LOGIN_IP /// Failed sign-ins from one IP address.
+  SIGNUP_CHECK_IP /// "Is this number free?" checks from one IP address.
+  SIGNUP_IP /// Accounts created from one IP address.
+  PIN_RESET_IP /// PIN reset requests from one IP address.
+}
+
 model User {
   id                  String         @id @default(uuid(7)) @db.Uuid
   /// Login identifier. Digits only, normalised (e.g. 0812345678). NULL once anonymized.
@@ -77,6 +96,10 @@ model User {
   /// `users_phone_live_key` in the migration SQL (Prisma cannot express it), so look a
   /// user up with `findFirst({ where: { phone, deletedAt: null } })`, not `findUnique`.
   phone               String?        @db.VarChar(20)
+  /// Staff sign-in name: lower case, `^[a-z][a-z0-9._-]{2,29}$`. NULL for elderly accounts.
+  /// Unique among live accounts that have one: partial unique index `users_username_live_key`
+  /// in the migration SQL, so look staff up with `findFirst({ where: { username, deletedAt: null } })`.
+  username            String?        @db.VarChar(30)
   firstName           String         @map("first_name") @db.VarChar(100)
   lastName            String         @map("last_name") @db.VarChar(100)
   role                UserRole       @default(USER)
@@ -114,6 +137,8 @@ model User {
   dataRequestsHandled DataSubjectRequest[] @relation("DataRequestHandler")
   auditLogsAsActor    AuditLog[]           @relation("AuditActor")
   auditLogsAsTarget   AuditLog[]           @relation("AuditTarget")
+  pinResetRequests    PinResetRequest[]    @relation("PinResetSubject")
+  pinResetsHandled    PinResetRequest[]    @relation("PinResetHandler")
 
   // --- centers (back-relations) ---
   devicesRegistered CenterDevice[] @relation("DeviceRegisteredBy")
@@ -303,4 +328,56 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([action, createdAt(sort: Desc)])
   @@map("audit_logs")
+}
+
+/// Abuse-protection counters for sign-in, sign-up and PIN reset (docs/decisions.md,
+/// 2026-11-26, "Lockout" and "Abuse protection"). One row per (scope, key), reused for every
+/// later window and never deleted. Unique among live rows through the hand-written partial
+/// index `auth_throttles_scope_key_hash_live_key`, so look a row up with `findFirst` +
+/// `notDeleted`.
+model AuthThrottle {
+  id              String            @id @default(uuid(7)) @db.Uuid
+  scope           AuthThrottleScope
+  /// SHA-256 (hex) of the phone number, username or IP address. The plain value is never stored.
+  keyHash         String            @map("key_hash") @db.Char(64)
+  windowStartedAt DateTime          @map("window_started_at") @db.Timestamptz(3)
+  count           Int               @default(0)
+  blockedUntil    DateTime?         @map("blocked_until") @db.Timestamptz(3)
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime?         @map("deleted_at") @db.Timestamptz(3)
+
+  @@map("auth_throttles")
+}
+
+/// A forgotten-PIN request: the person asks on /login/forgot, staff call the registered
+/// number back and allow or refuse it, then the browser that asked sets a new PIN
+/// (docs/decisions.md, 2026-11-26). Only that browser holds the token; the table keeps its
+/// SHA-256. At most one PENDING request per account among live rows: hand-written partial
+/// index `pin_reset_requests_user_pending_key`. While one is waiting, asking again creates
+/// nothing (decided 2026-12-18).
+model PinResetRequest {
+  id          String         @id @default(uuid(7)) @db.Uuid
+  userId      String         @map("user_id") @db.Uuid
+  status      PinResetStatus @default(PENDING)
+  /// SHA-256 (hex) of the token in the asking browser's `brain9_pin_reset` cookie. Not unique:
+  /// a browser keeps its token when it asks again, so every ask answers the same way.
+  tokenHash   String         @map("token_hash") @db.Char(64)
+  requestedAt DateTime       @default(now()) @map("requested_at") @db.Timestamptz(3)
+  ipAddress   String?        @map("ip_address") @db.VarChar(45)
+  userAgent   String?        @map("user_agent") @db.VarChar(500)
+  /// The ADMIN who allowed or refused it.
+  handledById String?        @map("handled_by_id") @db.Uuid
+  handledAt   DateTime?      @map("handled_at") @db.Timestamptz(3)
+  /// 7 days after the request while PENDING; 24 hours after approval once APPROVED.
+  expiresAt   DateTime       @map("expires_at") @db.Timestamptz(3)
+  usedAt      DateTime?      @map("used_at") @db.Timestamptz(3)
+  deletedAt   DateTime?      @map("deleted_at") @db.Timestamptz(3)
+
+  user      User  @relation("PinResetSubject", fields: [userId], references: [id], onDelete: Restrict)
+  handledBy User? @relation("PinResetHandler", fields: [handledById], references: [id], onDelete: Restrict)
+
+  @@index([tokenHash])
+  @@index([status, requestedAt])
+  @@index([userId, requestedAt])
+  @@map("pin_reset_requests")
 }
